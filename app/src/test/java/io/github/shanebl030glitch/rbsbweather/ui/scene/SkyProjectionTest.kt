@@ -143,7 +143,8 @@ class SkyProjectionTest {
         for (m in 0 until 6 * 60) {
             val s = SkyPositions.at(Instant.parse("2026-06-20T20:00:00Z").plusSeconds(m * 60L), t.lat, t.lon)
             val (x, y) = SkyProjection.placeRect(s.sun.azimuth, s.sun.altitude, t.lat, 0f, 0f, w, 420f, rad)
-            val xs = SkyProjection.copies(false, s.sun.azimuth, t.lat, x, y, w, 420f, rad * 4.2f)
+            val drawn = SkyProjection.copies(false, s.sun.azimuth, t.lat, x, y, w, 420f, rad)
+            val xs = drawn.map { it.first }
             if (xs.size > 1) crossed = true
             prev?.let { p -> assertTrue("minute $m: $p -> $xs", xs.any { a -> p.any { b -> abs(a - b) < 3.0 } }) }
             prev = xs
@@ -151,8 +152,22 @@ class SkyProjectionTest {
         assertTrue(crossed)
         // round screens too: the copy is mirrored across the circle at the same height
         val (x, y) = SkyProjection.placeRound(359.9, 3.0, t.lat, 0f, 0f, 450f, 450f, 40f)
-        val xs = SkyProjection.copies(true, 359.9, t.lat, x, y, 450f, 450f, 160f)
-        assertEquals(2, xs.size); assertEquals(450.0, xs[0] + xs[1], 1.0)
+        val xs = SkyProjection.copies(true, 359.9, t.lat, x, y, 450f, 450f, 40f)
+        assertEquals(2, xs.size); assertEquals(450.0, xs[0].first + xs[1].first, 1.0)
+        assertEquals(1f, xs[1].second, 0.02f)                                // on the seam: both fully drawn
+    }
+
+    @Test fun noCopyAtTheFarSideWhileTheDiscIsClearOfTheSeam() {
+        // Auckland's December sunrise (azimuth 115, 65 degrees from the point behind): one Sun only,
+        // on the round watch and the phone card (found in the first round pictures: a faint glow
+        // copy showed at the far edge)
+        val (rx, ry) = SkyProjection.placeRound(115.0, 5.0, -36.8, 0f, 0f, 450f, 450f, 49.5f)
+        assertEquals(1, SkyProjection.copies(true, 115.0, -36.8, rx, ry, 450f, 450f, 49.5f).size)
+        val (x, y) = SkyProjection.placeRect(115.0, 5.0, -36.8, 0f, 0f, 900f, 420f, 46f)
+        assertEquals(1, SkyProjection.copies(false, 115.0, -36.8, x, y, 900f, 420f, 46f).size)
+        // the copy fades in with the overlap: none at a disc's width away, full on the seam
+        val near = SkyProjection.copiesRect(900.0 - 46.0 * 0.5, 0f, 900f, 46f)
+        assertEquals(2, near.size); assertTrue(near[1].second in 0.4f..0.6f)
     }
 
     @Test fun smoothNearTheZenith() {

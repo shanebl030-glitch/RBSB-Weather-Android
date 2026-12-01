@@ -492,5 +492,7 @@ He also asked for:
 
 **Before pictures:** branch `claude/astro-before-pictures` adds only the picture test to main, for comparison. It is not for merging.
 
+**Wrap fix (2 Dec):** the first round sky pictures showed a faint copy of the Sun's glow at the far edge for an Auckland sunrise well clear of the seam, because the copy was tested against the glow's width, not the disc's. Now the copy is only drawn while the disc overlaps the seam and fades in with the overlap. New test: `noCopyAtTheFarSideWhileTheDiscIsClearOfTheSeam`. `docs/SKY_PROJECTION.md` updated.
+
 Created By Shane BlackbuRn
 

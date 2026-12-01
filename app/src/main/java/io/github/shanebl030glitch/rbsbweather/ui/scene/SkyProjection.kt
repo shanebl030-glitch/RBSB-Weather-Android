@@ -48,37 +48,44 @@ object SkyProjection {
     }
 
     /**
-     * The x positions to draw a body at: its own, and a copy at the other end of the panorama when
-     * it overlaps an edge (the point behind the viewer), so it slides off one side and onto the
-     * other with no jump. reach: how far the body's glow extends, in pixels.
+     * Where to draw a body, with how strongly: its own position, plus a copy at the other end of
+     * the panorama (the point behind the viewer) while the body's disc overlaps that seam. The copy
+     * fades in with the overlap (fully drawn when the centre is on the seam), so the body slides off
+     * one side and onto the other with no jump, and its glow never appears at the far side while
+     * the disc is clear of the seam. rad: the drawn disc's radius in pixels.
      */
-    fun copiesRect(x: Double, left: Float, w: Float, reach: Float): List<Double> {
-        val out = mutableListOf(x)
-        if (x - reach < left) out += x + w
-        if (x + reach > left + w) out += x - w
+    fun copiesRect(x: Double, left: Float, w: Float, rad: Float): List<Pair<Double, Float>> {
+        val out = mutableListOf(x to 1f)
+        val toLeft = x - left; val toRight = left + w - x
+        val reach = 1.05 * rad
+        if (toLeft < reach) out += (x + w) to (1 - toLeft / reach).toFloat().coerceIn(0f, 1f)
+        if (toRight < reach) out += (x - w) to (1 - toRight / reach).toFloat().coerceIn(0f, 1f)
         return out
     }
 
     /**
-     * The same for a round scene: a copy at the other end of the panorama (the mirrored side of the
-     * circle at the same height) when the body is within reach of the point behind the viewer.
+     * The same for a round scene: the copy is on the mirrored side of the circle at the same
+     * height, fading in while the disc overlaps the round edge at the point behind the viewer.
      */
-    fun copiesRound(azimuth: Double, lat: Double, x: Double, y: Double, left: Float, top: Float, w: Float, h: Float, reach: Float): List<Double> {
+    fun copiesRound(azimuth: Double, lat: Double, x: Double, y: Double, left: Float, top: Float, w: Float, h: Float, rad: Float): List<Pair<Double, Float>> {
         val cx = left + w / 2.0; val cy = top + h / 2.0; val rr = minOf(w, h) / 2.0
         val half = sqrt(max(rr * rr - (y - cy) * (y - cy), 0.0))
+        if (half < 1e-6) return listOf(x to 1f)
         val d = delta(azimuth, lat)
-        if (half < 1e-6 || abs(d) < 180.0 - reach / half * 180.0) return listOf(x)
+        val toSeam = (180.0 - abs(d)) / 180.0 * half                       // pixels from the round edge
+        val reach = 1.05 * rad
+        if (toSeam >= reach) return listOf(x to 1f)
         val other = d - (if (d >= 0) 360.0 else -360.0)
-        return listOf(x, cx + other / 180.0 * half)
+        return listOf(x to 1f, (cx + other / 180.0 * half) to (1 - toSeam / reach).toFloat().coerceIn(0f, 1f))
     }
 
     /** Where a body goes, on a rectangular or a round scene. */
     fun place(round: Boolean, azimuth: Double, altitude: Double, lat: Double, w: Float, h: Float, rad: Float): Pair<Double, Double> =
         if (round) placeRound(azimuth, altitude, lat, 0f, 0f, w, h, rad) else placeRect(azimuth, altitude, lat, 0f, 0f, w, h, rad)
 
-    /** The x positions to draw a body at (its own, plus its copy across the point behind the viewer). */
-    fun copies(round: Boolean, azimuth: Double, lat: Double, x: Double, y: Double, w: Float, h: Float, reach: Float): List<Double> =
-        if (round) copiesRound(azimuth, lat, x, y, 0f, 0f, w, h, reach) else copiesRect(x, 0f, w, reach)
+    /** Where to draw a body and how strongly (its own position, plus its copy across the point behind the viewer). */
+    fun copies(round: Boolean, azimuth: Double, lat: Double, x: Double, y: Double, w: Float, h: Float, rad: Float): List<Pair<Double, Float>> =
+        if (round) copiesRound(azimuth, lat, x, y, 0f, 0f, w, h, rad) else copiesRect(x, 0f, w, rad)
 
     /**
      * The clockwise turn for the north-up Moon picture (MoonRender's rotation) so the lit side is
