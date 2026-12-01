@@ -58,7 +58,7 @@ class SlowNetworkTest {
     }
 
     @Test fun theScreenNeverWaitsForASlowEarthquakeDownload() {
-        val net = Hanging(FakeQuakeServer())
+        val net = Hanging(FakeQuakeServer().apply { recent = true })   // through the real clock
         val w = Watch(tmp.root, FakeAlertServer().client(), QuakeClient(net, "http://fake/usgs/{feed}", "http://fake/geonet"))
         val checker = thread { w.checkQuakes(s, force = true) }
         assertTrue(net.entered.await(10, TimeUnit.SECONDS))
