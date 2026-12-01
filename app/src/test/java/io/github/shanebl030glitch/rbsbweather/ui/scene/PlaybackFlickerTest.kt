@@ -19,7 +19,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PlaybackFlickerTest {
-    private fun cond(hour: Int) = Conditions(moonPhaseAngle = 60.0 + hour * 0.5, moonLimb = 250.0 + hour * 0.6, moonRotation = 20.0 + hour * 7.0, moonUp = true)
+    private fun cond(hour: Int) = Conditions(moonPhaseAngle = 60.0 + hour * 0.5, moonLimb = 250.0 + hour * 0.6, moonRotation = 20.0 + hour * 7.0)
 
     @Test fun theMoonNeverFlashesBackToThePlainDrawingDuringPlayback() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()

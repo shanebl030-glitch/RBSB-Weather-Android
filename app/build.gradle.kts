@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.shanebl030glitch.rbsbweather"
         minSdk = 29                     // Android 10 and newer
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.7.2"
+        versionCode = 15
+        versionName = "0.7.3"
     }
 
     signingConfigs {

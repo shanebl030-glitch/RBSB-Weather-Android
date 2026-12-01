@@ -454,3 +454,43 @@ Nothing is to be merged, tagged or published until he approves.
 **Signing, without a reinstall:** APK key rotation. The release is signed with Shane's key plus a hand-over signed by the old test key, so it updates 0.6.2 and 0.7.x in place and keeps the data. After it, test-key updates are refused. Tested on emulators with a throwaway key; the first try showed Android refuses the hand-over unless the old key keeps the "permission" capability. The key is made by Shane on his own computer (docs/SIGNING.md), and given to the Release workflow only as encrypted secrets of a `release` environment that needs his approval for each run.
 
 Created By Shane BlackbuRn
+
+## 30 Nov – 2 Dec 2026: the Sun and Moon (0.7.3)
+
+**Shane (30 Nov):** sent screenshots of the app and the widget (East Tāmaki, 07:41). The Sun was lower-left and the Moon's lit side faced upper-right, which looked inconsistent, and both rose on the left. Looking north from the Southern Hemisphere they should rise on the right. He asked for an investigation across Desktop, Android, the widget and the Galaxy Watch before any change: root cause, platforms, proposal, files, testing plan, performance, and how it fits the Watch's Stage 3.
+
+**Found:**
+- **Root cause:** the Sun and Moon were placed on a fixed arc by time between rise and set, always rising bottom-left, never from their real direction. Every platform shares the design: the desktop's `scene.py`, ported to Android, the widget, and copied to the Watch.
+- **The Moon's lit side was in fact right** for the real sky; the Sun was in the wrong place (really low in the ESE, on the right).
+- **Accuracy of the astronomy:** within 0.03 degrees of PyEphem, except the Moon's missing parallax (up to 1 degree).
+- **Cloud drift** also assumed east was on the right.
+
+**Shane (2 Dec):** approved:
+- the Moon as it genuinely appears (true sky);
+- the whole horizon;
+- order: Android and widget, then Watch, then Desktop;
+- versions: Android 0.7.3, Desktop 2.5.2, Watch 0.1.0-dev;
+- the Watch's phone link continuing in parallel;
+- the corrected sky in the private Watch beta.
+
+He also asked for:
+- the NASA Moon and approved look kept;
+- wind and rain direction corrected;
+- playback checked for the right date and time;
+- no jumps at projection boundaries, and performance and battery kept;
+- common reference tests on every platform and all six places, with seasonal and polar cases;
+- the reference library, its version and the measured accuracy documented;
+- before-and-after screenshots and recordings;
+- all features and settings kept;
+- separate branches, and no merge, release or production key without his approval.
+
+**Done so far (branch `claude/android-astro-sky-0.7.3`):**
+- the real positions (`Sky.kt`) and the projection (`SkyProjection.kt`);
+- the shared reference and spec (`docs/SKY_PROJECTION.md`, `sky_reference.json`, `scripts/astro/`);
+- the scene changes and the tests;
+- version 0.7.3 (build 15).
+
+**Before pictures:** branch `claude/astro-before-pictures` adds only the picture test to main, for comparison. It is not for merging.
+
+Created By Shane BlackbuRn
+

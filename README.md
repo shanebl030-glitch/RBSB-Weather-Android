@@ -15,9 +15,12 @@ with its own versions, releases and tests.
 The latest release is **0.7.2** (27 November 2026).
 
 - Search for any city or town and save up to 50 places. Swipe between them.
-- The desktop app's animated sky, ported: the Sun and the Moon in its real
-  phase and tilt (NASA images), stars, layered clouds drifting with the real
-  wind, rain with splashes, snow, fog and lightning, blending as the weather changes.
+- The desktop app's animated sky, ported: the Sun and the Moon where they really
+  are in your place's sky (from 0.7.3: looking towards the equator, so they rise on
+  the right in the Southern Hemisphere and on the left in the Northern; see
+  [docs/SKY_PROJECTION.md](docs/SKY_PROJECTION.md)), the Moon in its real phase and
+  tilt (NASA images), stars, layered clouds drifting with the real wind, rain with
+  splashes, snow, fog and lightning, blending as the weather changes.
 - The temperature, feels like, high and low, humidity, wind and gusts, pressure,
   cloud cover, rain, UV index, sunrise and sunset.
 - A 24-hour chart and the 7-day forecast.

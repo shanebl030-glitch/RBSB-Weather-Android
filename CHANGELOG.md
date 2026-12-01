@@ -4,6 +4,35 @@ Created By Shane BlackbuRn
 
 A separate app from RBSB-Weather for the desktop, with its own versions.
 
+## 0.7.3 – in development (branch `claude/android-astro-sky-0.7.3`, not released)
+
+The Sun and Moon where they really are. Shane found (30 Nov 2026, from his phone and widget) that the Sun and Moon looked astronomically wrong: the Sun lower-left and the Moon's lit side upper-right, both rising on the left. Investigation and proposal approved 2 Dec 2026. The same correction follows for the Galaxy Watch and the desktop (2.5.2). No other change.
+
+### Fixed
+- **The Sun and Moon are placed from their real direction and height** (`SkyProjection.kt`, `docs/SKY_PROJECTION.md`).
+  - **Cause:** before, each was put on a fixed arc by how far it was between its own rise and set: always rising bottom-left and setting bottom-right, the same height all year. South of the equator that was a mirror image, and the Sun and Moon were never placed relative to each other. In polar day and night there are no rise or set times, and the Sun was drawn high up at a fixed point.
+  - **Now:** the sky looks towards the equator (north from the Southern Hemisphere, south from the Northern) and shows the whole horizon across the width. In the Southern Hemisphere the Sun and Moon rise on the right and set on the left; in the Northern, the reverse. Rise points and heights follow the seasons; the midnight Sun circles low through the north; in polar night the Sun is never drawn.
+  - **Wrap:** where the view's two ends meet (behind you), a body is drawn at both ends, so it slides off one side and onto the other with no jump.
+- **The Moon's lit side is as it really appears in the sky,** including when the Sun is below the horizon: the bright limb and parallactic angle, carried through the same projection. The NASA textures and lighting are unchanged.
+- **The Moon's position allows for its parallax** (seen from the ground, not from Earth's centre): up to 1 degree lower than before, so moonrise and moonset on screen match the almanac.
+- **Daylight, twilight and the Sun's warm colour come from the Sun's real altitude,** so polar places and every latitude look right; the sunrise and sunset times shown are still the provider's.
+- **Clouds, rain and snow drift the right way in both hemispheres:** east is on the right looking north and on the left looking south. Before, east was always on the right.
+- **Forecast playback shows the true sky for each moment** (the scene's clock, now plus the offset), with that instant's Moon phase.
+
+### Tests added
+- **`SkyTest`:** the Sun's and Moon's positions, bright limb, parallactic angle and illumination against `sky_reference.json` (2,520 moments, 6 test places plus East Tāmaki, both solstices, both equinoxes and 30 Nov; PyEphem 4.2.1, every value cross-checked with Astropy 8.0.3). The file is identical in the desktop and Galaxy Watch repositories (SHA-256 checked).
+- **`SkyProjectionTest`:**
+  - 2,553 expected placements and 1,137 Moon turns from the reference;
+  - rising on the right in the south and on the left in the north;
+  - the seasons; polar day and night;
+  - no jump at the wrap or near the zenith;
+  - playback at the right instant;
+  - wind on screen; daylight from the Sun's altitude;
+  - Shane's 30 Nov screenshot moment.
+- **`MoonLitSideTest`:** the lit side measured from the pixels of the real Moon picture, in both hemispheres, with the Sun up and down.
+- **`SkyMomentsTest`:** pictures of 50 fixed moments for the before/after review.
+- **Replaced:** the old tests that expected the fixed arc (`arcGoesFromBottomLeftThroughTheTopToBottomRight`, `sunProgress`, `sunAndMoonFollowTheirArcs`). They checked the behaviour that was wrong.
+
 ## 0.7.2 – 2026-11-27 (released)
 
 Shane tested the 0.7.2 release candidate on his phone ("everything is working great") and approved it for the stable release. The app is exactly the tested release candidate (commit 562c992); only the signing, the release workflow and the documents changed after it.

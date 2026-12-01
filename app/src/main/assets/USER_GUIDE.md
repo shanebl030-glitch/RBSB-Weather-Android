@@ -28,14 +28,19 @@ The tabs along the bottom: **Forecast**, **Moon**, **Earth**, **Wind** and **War
 
 ## Reading the screen
 
-* **The sky** is the same animated sky as RBSB-Weather on the desktop. Its colour follows the local time there, including dawn and dusk.
-* **The Sun and Moon** follow the same arc at their real times there: each rises just below the bottom left, is highest halfway between rising and setting, and sets at the bottom right. The Moon is shown in its real phase and tilt whenever it's really above the horizon, so you'll often see both. By day it's pale, like the real daytime Moon. Stars come out at night.
-* **Clouds** drift the way the wind is blowing towards (east is to the right, as on a weather map). The stronger the wind, the faster they go: about 2½ minutes to cross the sky in calm air, 70 seconds at 10 km/h, 30 seconds at 40 km/h, and no faster than 19 seconds in a gale. When the wind changes, they ease into it.
+* **The sky** is the same animated sky as RBSB-Weather on the desktop. Its colour follows the Sun there, including dawn and dusk (and the long twilight of polar winters).
+* **The Sun and Moon** are where they really are in that place's sky, as if you were looking towards the equator: north from New Zealand, Australia and the rest of the Southern Hemisphere, south from the Northern Hemisphere.
+  * The whole horizon fits across the sky: the direction you're facing is in the middle, and the direction behind you is at both edges.
+  * So from the Southern Hemisphere the Sun and Moon rise on the right (east) and set on the left (west); from the Northern Hemisphere they rise on the left and set on the right.
+  * How high they climb, and where they rise and set, changes with the seasons. Near the poles the midnight Sun circles low through the sky; in polar winter the Sun stays below the horizon and the sky shows only twilight at midday.
+  * If the Sun or Moon goes behind you, it slides off one edge and comes back in at the other.
+* **The Moon** is shown in its real phase, lit on the side it really is lit in that sky (even when the Sun has set), whenever it's really above the horizon, so you'll often see both. By day it's pale, like the real daytime Moon. Stars come out at night.
+* **Clouds** drift the way the wind is blowing towards, matching the view: east is on the right in the Southern Hemisphere and on the left in the Northern. The stronger the wind, the faster they go: about 2½ minutes to cross the sky in calm air, 70 seconds at 10 km/h, 30 seconds at 40 km/h, and no faster than 19 seconds in a gale. When the wind changes, they ease into it.
 * **Rain** is slanted by the wind and splashes, **snow** drifts down, **fog** rolls past, and **thunderstorms** flash with lightning. When the weather changes, the sky blends into the new weather.
 * In the sky: the temperature, the conditions, what it **feels like**, and today's **high and low**.
 * **Mini forecast**: the bottom-right corner of the sky shows the next days: the name (Today, Tomorrow, then the weekday), an **animated icon**, the high and low, and the chance of rain. As many days fit as there's room for.
 * Under the sky: when the weather was downloaded, or what went wrong.
-* **Forecast playback**: under the sky, tap ▶ to play the next 24 hours at an hour a second (⏸ pauses), or drag the slider to any time in 15-minute steps. The sky shows that hour's weather, with the Sun and Moon where they'll be. The card shows that hour's temperature, weather and chance of rain, marked "▶ Forecast for …". The clouds keep today's wind, because the hourly forecast has none. Tap **Now** to go back. Some providers have no hourly forecast, and the bar says so.
+* **Forecast playback**: under the sky, tap ▶ to play the next 24 hours at an hour a second (⏸ pauses), or drag the slider to any time in 15-minute steps. The sky shows that hour's weather, with the Sun and Moon exactly where they'll be at that moment. The card shows that hour's temperature, weather and chance of rain, marked "▶ Forecast for …". The clouds keep today's wind, because the hourly forecast has none. Tap **Now** to go back. Some providers have no hourly forecast, and the bar says so.
 * **Details**: humidity, wind and gusts with the direction they come from, pressure, cloud cover, rain in the last hour, the UV index and sunrise and sunset.
 * **Next 24 hours**: the orange line is the temperature; blue bars are the chance of rain. Swipe sideways to see later hours.
 * **7-day forecast**: each day's animated icon, weather, high and low, chance of rain and how much is expected, and the strongest wind.
