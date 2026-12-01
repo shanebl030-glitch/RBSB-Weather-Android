@@ -53,8 +53,11 @@ class RenderTest {
     }
 
     @Test fun dayAndNightLookDifferent() {
-        val day = render(SceneEngine().apply { setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0)) })
-        val night = render(SceneEngine().apply { setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 0.0)) })
+        // still pictures: with animation the first frame after a change is the start of a cross-fade
+        // from the engine's default (daytime) sky. Before 0.7.3 this test only passed because the
+        // fixed arc put the Sun's disc over the pixel it checks in the day picture.
+        val day = render(SceneEngine().apply { animations = false; setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0)) })
+        val night = render(SceneEngine().apply { animations = false; setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 0.0)) })
         val d = day.getPixel(200, 20); val n = night.getPixel(200, 20)
         assertTrue("day %08x night %08x".format(d, n), (d and 0xFF) > (n and 0xFF))
     }
