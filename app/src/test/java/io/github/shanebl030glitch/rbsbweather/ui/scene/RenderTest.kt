@@ -56,7 +56,7 @@ class RenderTest {
         val day = render(SceneEngine().apply { setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0)) })
         val night = render(SceneEngine().apply { setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 0.0)) })
         val d = day.getPixel(200, 20); val n = night.getPixel(200, 20)
-        assertTrue((d and 0xFF) > (n and 0xFF))
+        assertTrue("day %08x night %08x".format(d, n), (d and 0xFF) > (n and 0xFF))
     }
 
     @Test fun sunAndMoonDrawnWhereTheyAre() {

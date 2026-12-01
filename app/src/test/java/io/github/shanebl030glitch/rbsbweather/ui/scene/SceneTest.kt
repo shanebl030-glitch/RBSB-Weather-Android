@@ -52,7 +52,7 @@ class SceneTest {
         val dusk = conditionsFromForecast(sceneFc(now = "2026-11-15T20:09"), nzMs("2026-11-15T20:09"))
         assertTrue(dusk.twilight > 0.9); assertEquals(0.5, dusk.daylight, 0.05)
         val dawn = conditionsFromForecast(sceneFc(now = "2026-11-15T05:50"), nzMs("2026-11-15T05:50"))
-        assertTrue(dawn.twilight > 0.6); assertTrue(dawn.daylight < 0.5)
+        assertTrue(dawn.twilight > 0.5); assertTrue(dawn.daylight < 0.5)        // the Sun 3.3 degrees down (PyEphem): twilight 0.59
         // the same instant gives the same sky whatever the forecast's observation time says
         assertEquals(conditionsFromForecast(sceneFc(now = "2026-11-15T03:00"), nzMs("2026-11-15T13:00")).daylight, 1.0, 0.0)
     }
