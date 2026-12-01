@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import io.github.shanebl030glitch.rbsbweather.data.Sky
+import io.github.shanebl030glitch.rbsbweather.data.SkyPositions
 import io.github.shanebl030glitch.rbsbweather.data.SkyReference
 import io.github.shanebl030glitch.rbsbweather.data.angleDiff
 import org.junit.Assert.assertEquals
@@ -86,7 +86,7 @@ class MoonLitSideTest {
             val got = measuredLitSide(pic, c.moonPhaseAngle!!)
             val want = d.moonLitAngle!!
             // and want is the true sky direction carried through the projection
-            val s = Sky.at(r.t, r.place.lat, r.place.lon)
+            val s = SkyPositions.at(r.t, r.place.lat, r.place.lon)
             val (phi, _) = SkyProjection.moonTurn(s.brightLimb, s.parallactic, s.moon.azimuth, s.moon.altitude) { az, alt ->
                 SkyProjection.placeRect(az, alt, r.place.lat, 0f, 0f, w.toFloat(), h.toFloat(), minOf(w, h) * 0.09f) }
             assertEquals(phi, want, 1e-6)

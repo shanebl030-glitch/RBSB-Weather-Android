@@ -7,7 +7,7 @@
 package io.github.shanebl030glitch.rbsbweather.ui.scene
 
 import androidx.compose.ui.graphics.Color
-import io.github.shanebl030glitch.rbsbweather.data.Sky
+import io.github.shanebl030glitch.rbsbweather.data.SkyPositions
 import java.util.Random
 import kotlin.math.exp
 import kotlin.math.max
@@ -47,7 +47,7 @@ class SceneEngine(private val seed: Int = 7, var clock: () -> Long = System::cur
      * out at most once per second of that clock, or the placeholder positions of a sky with no place.
      * lat: the place's latitude (its sign sets the facing direction).
      */
-    class SkyState(val lat: Double, val sun: Sky.Body, val moon: Sky.Body, val brightLimb: Double, val parallactic: Double,
+    class SkyState(val lat: Double, val sun: SkyPositions.Body, val moon: SkyPositions.Body, val brightLimb: Double, val parallactic: Double,
                    val phaseAngle: Double?)
     private var skyKey: Triple<Long, Double, Double>? = null
     private var skyLast: SkyState? = null
@@ -55,14 +55,14 @@ class SceneEngine(private val seed: Int = 7, var clock: () -> Long = System::cur
     fun sky(): SkyState {
         val c = cond
         val lat = c.latitude; val lon = c.longitude
-        fun placeholder() = SkyState(1.0, Sky.Body(c.sunAzimuth, c.sunAltitude), Sky.Body(c.moonAzimuth, c.moonAltitude),
+        fun placeholder() = SkyState(1.0, SkyPositions.Body(c.sunAzimuth, c.sunAltitude), SkyPositions.Body(c.moonAzimuth, c.moonAltitude),
             c.moonLimb, c.moonRotation ?: (if (c.southern) 180.0 else 0.0), c.moonPhaseAngle)
         if (lat == null || lon == null) return placeholder()
         val sec = Math.floorDiv(clock(), 1000L)
         val last = skyLast
         if (last != null && skyKey?.let { it.first == sec && it.second == lat && it.third == lon } == true) return last
         val key = Triple(sec, lat, lon)
-        val n = try { Sky.at(java.time.Instant.ofEpochMilli(sec * 1000), lat, lon) } catch (e: Exception) { return placeholder() }
+        val n = try { SkyPositions.at(java.time.Instant.ofEpochMilli(sec * 1000), lat, lon) } catch (e: Exception) { return placeholder() }
         val st = SkyState(lat, n.sun, n.moon, n.brightLimb, n.parallactic, if (c.moonPhaseAngle != null) n.phaseAngle else null)
         skyKey = key; skyLast = st
         return st

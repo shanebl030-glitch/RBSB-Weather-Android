@@ -8,7 +8,7 @@ package io.github.shanebl030glitch.rbsbweather.ui.scene
 
 import io.github.shanebl030glitch.rbsbweather.data.AUCKLAND
 import io.github.shanebl030glitch.rbsbweather.data.Forecast
-import io.github.shanebl030glitch.rbsbweather.data.Sky
+import io.github.shanebl030glitch.rbsbweather.data.SkyPositions
 import io.github.shanebl030glitch.rbsbweather.data.SkyReference
 import io.github.shanebl030glitch.rbsbweather.data.angleDiff
 import io.github.shanebl030glitch.rbsbweather.data.parseForecast
@@ -82,7 +82,7 @@ class SkyProjectionTest {
     private fun sunTrack(lat: Double, lon: Double, day: String): List<Double> {
         val t0 = Instant.parse(day + "T00:00:00Z").minusSeconds(14 * 3600)
         return (0 until 48 * 60).mapNotNull { m ->
-            val s = Sky.at(t0.plusSeconds(m * 60L), lat, lon)
+            val s = SkyPositions.at(t0.plusSeconds(m * 60L), lat, lon)
             if (s.sun.up) SkyProjection.placeRect(s.sun.azimuth, s.sun.altitude, lat, 0f, 0f, 900f, 420f, 46f).first else null
         }
     }
@@ -102,27 +102,27 @@ class SkyProjectionTest {
 
     @Test fun seasonsMoveSunriseAndTheMiddayHeight() {
         val auck = places.getValue("Auckland")
-        fun sunrise(day: String): Sky.Now {
+        fun sunrise(day: String): SkyPositions.Now {
             var t = at("Pacific/Auckland", day + "T03:00")
-            while (!Sky.at(t, auck.lat, auck.lon).sun.up) t = t.plusSeconds(30)
-            return Sky.at(t, auck.lat, auck.lon)
+            while (!SkyPositions.at(t, auck.lat, auck.lon).sun.up) t = t.plusSeconds(30)
+            return SkyPositions.at(t, auck.lat, auck.lon)
         }
         assertEquals(122.0, sunrise("2026-12-21").sun.azimuth, 1.0)          // ESE in summer
         assertEquals(62.0, sunrise("2026-06-21").sun.azimuth, 1.0)           // ENE in winter
         val london = places.getValue("London")
-        fun maxAlt(day: String) = (0 until 24 * 60).maxOf { Sky.at(Instant.parse(day + "T00:00:00Z").plusSeconds(it * 60L), london.lat, london.lon).sun.altitude }
+        fun maxAlt(day: String) = (0 until 24 * 60).maxOf { SkyPositions.at(Instant.parse(day + "T00:00:00Z").plusSeconds(it * 60L), london.lat, london.lon).sun.altitude }
         assertEquals(62.0, maxAlt("2026-06-21"), 0.5)
         assertEquals(15.0, maxAlt("2026-12-21"), 0.5)
     }
 
     @Test fun polarDayAndNight() {
         val t = places.getValue("Tromso")
-        val june = (0 until 24 * 12).map { Sky.at(Instant.parse("2026-06-21T00:00:00Z").plusSeconds(it * 300L), t.lat, t.lon) }
+        val june = (0 until 24 * 12).map { SkyPositions.at(Instant.parse("2026-06-21T00:00:00Z").plusSeconds(it * 300L), t.lat, t.lon) }
         assertTrue("midnight Sun: up all day", june.all { it.sun.up })
         val lowest = june.minBy { it.sun.altitude }
         assertEquals(0.0, angleDiff(lowest.sun.azimuth, 0.0), 2.0)             // low in the north at midnight...
         assertTrue(abs(SkyProjection.delta(lowest.sun.azimuth, t.lat)) > 178)  // ...behind the viewer (looking south)
-        val dec = (0 until 24 * 12).map { Sky.at(Instant.parse("2026-12-21T00:00:00Z").plusSeconds(it * 300L), t.lat, t.lon) }
+        val dec = (0 until 24 * 12).map { SkyPositions.at(Instant.parse("2026-12-21T00:00:00Z").plusSeconds(it * 300L), t.lat, t.lon) }
         assertFalse("polar night: never up", dec.any { it.sun.up })
         // ...but at noon the Sun is only 3 degrees down: a dim twilight, never full day
         assertTrue(dec.all { SkyProjection.daylight(it.sun.altitude) < 0.35 })
@@ -137,7 +137,7 @@ class SkyProjectionTest {
         var prev: List<Double>? = null
         var crossed = false
         for (m in 0 until 6 * 60) {
-            val s = Sky.at(Instant.parse("2026-06-20T20:00:00Z").plusSeconds(m * 60L), t.lat, t.lon)
+            val s = SkyPositions.at(Instant.parse("2026-06-20T20:00:00Z").plusSeconds(m * 60L), t.lat, t.lon)
             val (x, y) = SkyProjection.placeRect(s.sun.azimuth, s.sun.altitude, t.lat, 0f, 0f, w, 420f, rad)
             val xs = SkyProjection.copies(false, s.sun.azimuth, t.lat, x, y, w, 420f, rad * 4.2f)
             if (xs.size > 1) crossed = true
@@ -159,7 +159,7 @@ class SkyProjectionTest {
         var worst = 0.0; var travelled = 0.0
         var prevX: Double? = null
         for (k in -900..900) {
-            val n = Sky.at(noon.plusSeconds(k.toLong()), s.lat, s.lon)
+            val n = SkyPositions.at(noon.plusSeconds(k.toLong()), s.lat, s.lon)
             val x = SkyProjection.placeRect(n.sun.azimuth, n.sun.altitude, s.lat, 0f, 0f, 900f, 420f, 46f).first
             prevX?.let { worst = max(worst, abs(x - it)); travelled += abs(x - it) }
             prevX = x
@@ -176,7 +176,7 @@ class SkyProjectionTest {
             val offset = offsetH * 3600.0
             val e = SceneEngine(clock = { now + (offset * 1000).toLong() })
             e.setConditions(conditionsFromForecast(fc, now, offset))
-            val want = Sky.at(Instant.ofEpochMilli(now + (offset * 1000).toLong()), p.lat, p.lon)
+            val want = SkyPositions.at(Instant.ofEpochMilli(now + (offset * 1000).toLong()), p.lat, p.lon)
             val got = e.sky()
             assertEquals(want.sun.azimuth, got.sun.azimuth, 0.01); assertEquals(want.sun.altitude, got.sun.altitude, 0.01)
             assertEquals(want.moon.azimuth, got.moon.azimuth, 0.01); assertEquals(want.moon.altitude, got.moon.altitude, 0.01)
@@ -188,7 +188,7 @@ class SkyProjectionTest {
         // East Tamaki, 30 Nov 2026 07:41 NZDT (Shane's screenshot): the Sun low in the ESE, on the
         // right; the Moon in the NNW, just left of centre; its lit side up and to the right
         val p = places.getValue("East Tamaki")
-        val s = Sky.at(at("Pacific/Auckland", "2026-11-30T07:41"), p.lat, p.lon)
+        val s = SkyPositions.at(at("Pacific/Auckland", "2026-11-30T07:41"), p.lat, p.lon)
         val (sx, sy) = SkyProjection.placeRect(s.sun.azimuth, s.sun.altitude, p.lat, 0f, 0f, 900f, 420f, 46f)
         val (mx, my) = SkyProjection.placeRect(s.moon.azimuth, s.moon.altitude, p.lat, 0f, 0f, 900f, 420f, 38f)
         assertTrue(sx > 650 && mx in 350.0..450.0 && my < sy)
@@ -207,8 +207,8 @@ class SkyProjectionTest {
     }
 
     @Test fun daylightFromTheSunsRealAltitude() {
-        assertEquals(0.5, SkyProjection.daylight(Sky.HORIZON), 1e-9)
-        assertEquals(1.0, SkyProjection.twilight(Sky.HORIZON), 1e-9)
+        assertEquals(0.5, SkyProjection.daylight(SkyPositions.HORIZON), 1e-9)
+        assertEquals(1.0, SkyProjection.twilight(SkyPositions.HORIZON), 1e-9)
         assertEquals(1.0, SkyProjection.daylight(10.0), 0.0); assertEquals(0.0, SkyProjection.daylight(-10.0), 0.0)
         assertEquals(0.0, SkyProjection.twilight(20.0), 0.0)
         val p = places.getValue("Auckland")

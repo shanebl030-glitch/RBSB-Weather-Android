@@ -6,7 +6,7 @@
 // the Galaxy Watch: docs/SKY_PROJECTION.md. Created By Shane BlackbuRn
 package io.github.shanebl030glitch.rbsbweather.ui.scene
 
-import io.github.shanebl030glitch.rbsbweather.data.Sky
+import io.github.shanebl030glitch.rbsbweather.data.SkyPositions
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -15,7 +15,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 object SkyProjection {
-    const val HORIZON = Sky.HORIZON
+    const val HORIZON = SkyPositions.HORIZON
 
     /** The direction the view looks: north (0) from the Southern Hemisphere, south (180) from the Northern. */
     fun facing(lat: Double): Double = if (lat < 0) 0.0 else 180.0

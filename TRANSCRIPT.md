@@ -485,7 +485,7 @@ He also asked for:
 - separate branches, and no merge, release or production key without his approval.
 
 **Done so far (branch `claude/android-astro-sky-0.7.3`):**
-- the real positions (`Sky.kt`) and the projection (`SkyProjection.kt`);
+- the real positions (`SkyPositions.kt`) and the projection (`SkyProjection.kt`);
 - the shared reference and spec (`docs/SKY_PROJECTION.md`, `sky_reference.json`, `scripts/astro/`);
 - the scene changes and the tests;
 - version 0.7.3 (build 15).

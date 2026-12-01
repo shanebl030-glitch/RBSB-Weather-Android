@@ -14,7 +14,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
 
-object Sky {
+object SkyPositions {
     /** A body is up when its centre's geometric altitude is above this (refraction + radius, as almanacs). */
     const val HORIZON = -0.833
 

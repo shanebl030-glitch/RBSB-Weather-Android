@@ -37,7 +37,7 @@ object SkyReference {
 
 fun angleDiff(a: Double, b: Double): Double = abs(((a - b) % 360.0 + 540.0) % 360.0 - 180.0)
 
-class SkyTest {
+class SkyPositionsTest {
     @Test fun referenceFileIsTheSharedOne() {
         val sha = MessageDigest.getInstance("SHA-256").digest(SkyReference.text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
         assertEquals("sky_reference.json differs from the copy in the other RBSB-Weather repositories", SkyReference.SHA256, sha)
@@ -49,7 +49,7 @@ class SkyTest {
         val worst = linkedMapOf<String, Pair<Double, String>>()
         fun note(k: String, v: Double, where: String) { if (v > (worst[k]?.first ?: -1.0)) worst[k] = v to where }
         for (r in SkyReference.rows) {
-            val s = Sky.at(r.t, r.place.lat, r.place.lon)
+            val s = SkyPositions.at(r.t, r.place.lat, r.place.lon)
             val where = "${r.place.name} ${r.t}"
             note("sun altitude", abs(s.sun.altitude - r.sunAlt), where)
             if (r.sunAlt < 85) note("sun azimuth (on the sky)", angleDiff(s.sun.azimuth, r.sunAz) * cos(Math.toRadians(r.sunAlt)), where)
@@ -57,10 +57,10 @@ class SkyTest {
             if (r.moonAlt < 85) note("moon azimuth (on the sky)", angleDiff(s.moon.azimuth, r.moonAz) * cos(Math.toRadians(r.moonAlt)), where)
             note("illumination", abs(s.illumination - r.illumination), where)
             if (r.illumination in 0.03..0.97) note("bright limb", angleDiff(s.brightLimb, r.brightLimb), where)
-            if (r.moonAlt > Sky.HORIZON && r.moonAlt < 85) note("parallactic angle", angleDiff(s.parallactic, r.parallactic), where)
+            if (r.moonAlt > SkyPositions.HORIZON && r.moonAlt < 85) note("parallactic angle", angleDiff(s.parallactic, r.parallactic), where)
         }
         val report = worst.entries.joinToString("\n") { (k, v) -> "%-26s worst %.4f  (%s)".format(k, v.first, v.second) }
-        File("build").mkdirs(); File("build/sky-accuracy.txt").writeText("Sky.at against sky_reference.json (${SkyReference.rows.size} moments)\n$report\n")
+        File("build").mkdirs(); File("build/sky-accuracy.txt").writeText("SkyPositions.at against sky_reference.json (${SkyReference.rows.size} moments)\n$report\n")
         println(report)
         val limits = mapOf("sun altitude" to 0.02, "sun azimuth (on the sky)" to 0.02, "moon altitude" to 0.01, "moon azimuth (on the sky)" to 0.01,
             "illumination" to 0.0005, "bright limb" to 0.05, "parallactic angle" to 0.05)
@@ -72,8 +72,8 @@ class SkyTest {
         // 0.05 degrees from the horizon agrees
         var checked = 0
         for (r in SkyReference.rows) {
-            if (abs(r.moonAlt - Sky.HORIZON) < 0.05) continue
-            assertEquals("${r.place.name} ${r.t}", r.moonAlt > Sky.HORIZON, Sky.at(r.t, r.place.lat, r.place.lon).moon.up)
+            if (abs(r.moonAlt - SkyPositions.HORIZON) < 0.05) continue
+            assertEquals("${r.place.name} ${r.t}", r.moonAlt > SkyPositions.HORIZON, SkyPositions.at(r.t, r.place.lat, r.place.lon).moon.up)
             checked++
         }
         assertTrue(checked > 2400)

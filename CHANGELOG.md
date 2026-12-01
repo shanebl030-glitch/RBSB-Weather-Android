@@ -20,7 +20,7 @@ The Sun and Moon where they really are. Shane found (30 Nov 2026, from his phone
 - **Forecast playback shows the true sky for each moment** (the scene's clock, now plus the offset), with that instant's Moon phase.
 
 ### Tests added
-- **`SkyTest`:** the Sun's and Moon's positions, bright limb, parallactic angle and illumination against `sky_reference.json` (2,520 moments, 6 test places plus East Tāmaki, both solstices, both equinoxes and 30 Nov; PyEphem 4.2.1, every value cross-checked with Astropy 8.0.3). The file is identical in the desktop and Galaxy Watch repositories (SHA-256 checked).
+- **`SkyPositionsTest`:** the Sun's and Moon's positions, bright limb, parallactic angle and illumination against `sky_reference.json` (2,520 moments, 6 test places plus East Tāmaki, both solstices, both equinoxes and 30 Nov; PyEphem 4.2.1, every value cross-checked with Astropy 8.0.3). The file is identical in the desktop and Galaxy Watch repositories (SHA-256 checked).
 - **`SkyProjectionTest`:**
   - 2,553 expected placements and 1,137 Moon turns from the reference;
   - rising on the right in the south and on the left in the north;

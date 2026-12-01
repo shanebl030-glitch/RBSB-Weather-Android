@@ -8,7 +8,7 @@ package io.github.shanebl030glitch.rbsbweather.ui.scene
 import io.github.shanebl030glitch.rbsbweather.data.Forecast
 import io.github.shanebl030glitch.rbsbweather.data.Hour
 import io.github.shanebl030glitch.rbsbweather.data.Moon
-import io.github.shanebl030glitch.rbsbweather.data.Sky
+import io.github.shanebl030glitch.rbsbweather.data.SkyPositions
 import java.time.Instant
 import java.time.LocalDateTime
 import kotlin.math.abs
@@ -151,7 +151,7 @@ fun conditionsFromForecast(fc: Forecast, nowMs: Long = System.currentTimeMillis(
     val lat = fc.place.latitude; val lon = fc.place.longitude
     val east = (if (c.windDirection != null) windDrift(c.windDirection) else 1.0) * SkyProjection.eastIsRight(lat)
     val at = Instant.ofEpochMilli(atMs)
-    val sky = try { Sky.at(at, lat, lon) } catch (e: Exception) { null }
+    val sky = try { SkyPositions.at(at, lat, lon) } catch (e: Exception) { null }
     val daylight = sky?.let { SkyProjection.daylight(it.sun.altitude) } ?: if (c.isDay) 1.0 else 0.0
     val twilight = sky?.let { SkyProjection.twilight(it.sun.altitude) } ?: 0.0
     var cond = Conditions(kind = kind, intensity = intensity, daylight = daylight, twilight = twilight,
