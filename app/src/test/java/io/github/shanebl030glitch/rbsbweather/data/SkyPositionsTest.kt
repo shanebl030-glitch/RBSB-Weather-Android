@@ -61,7 +61,7 @@ class SkyPositionsTest {
         }
         val report = worst.entries.joinToString("\n") { (k, v) -> "%-26s worst %.4f  (%s)".format(k, v.first, v.second) }
         File("build").mkdirs(); File("build/sky-accuracy.txt").writeText("SkyPositions.at against sky_reference.json (${SkyReference.rows.size} moments)\n$report\n")
-        println(report)
+        report.lines().forEach { println("REPORT SKY $it") }
         val limits = mapOf("sun altitude" to 0.02, "sun azimuth (on the sky)" to 0.02, "moon altitude" to 0.01, "moon azimuth (on the sky)" to 0.01,
             "illumination" to 0.0005, "bright limb" to 0.05, "parallactic angle" to 0.05)
         for ((k, lim) in limits) assertTrue("$k: ${worst[k]}", worst.getValue(k).first < lim)

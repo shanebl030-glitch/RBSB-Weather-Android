@@ -50,6 +50,12 @@ jobs:
                           print("FAILURE DETAIL:", tc.get("classname"), tc.get("name"))
                           print("\n".join((bad.text or bad.get("message") or "").splitlines()[:150]))
                           shown += 1
+          # measured results the tests report (sky accuracy, Moon lit side), so they can be read in the log
+          for x in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
+              for out in ET.parse(x).getroot().iter("system-out"):
+                  for line in (out.text or "").splitlines():
+                      if line.startswith("REPORT "):
+                          print(line)
           PY
       - name: Build the APK
         run: ./gradlew --no-daemon --stacktrace assembleRelease

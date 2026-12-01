@@ -96,7 +96,7 @@ class MoonLitSideTest {
             if (!s.sun.up) sunDown++
             if (r.place.lat < 0) south++ else north++
         }
-        println("MOON LIT SIDE: ${picks.size} moments, worst %.1f degrees (sun down in $sunDown; south $south, north $north)".format(worst))
+        println("REPORT MOON LIT SIDE: ${picks.size} moments, worst %.1f degrees (sun down in $sunDown; south $south, north $north)".format(worst))
         assertTrue(sunDown > 5 && south > 10 && north > 10)
     }
 }

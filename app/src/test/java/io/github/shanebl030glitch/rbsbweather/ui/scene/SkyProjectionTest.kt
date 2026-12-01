@@ -48,6 +48,7 @@ class SkyProjectionTest {
             val (x, y) = SkyProjection.place(round, if (sun) r.sunAz else r.moonAz, if (sun) r.sunAlt else r.moonAlt, r.place.lat, w, h, rad)
             worst = max(worst, max(abs(x - p.getDouble("x")), abs(y - p.getDouble("y"))))
         }
+        println("REPORT PLACEMENT: ${a.length()} reference placements, worst %.5f px".format(worst))
         assertTrue("worst $worst px over ${a.length()} placements", worst < 0.01)
         assertTrue(a.length() > 2500)
     }
@@ -64,6 +65,7 @@ class SkyProjectionTest {
                 SkyProjection.place(round, az, alt, r.place.lat, w, h, rad) }
             worst = max(worst, max(angleDiff(phi, l.getDouble("screenAngle")), angleDiff(rot, l.getDouble("rotation"))))
         }
+        println("REPORT MOON TURN: ${a.length()} reference Moon turns, worst %.5f degrees".format(worst))
         assertTrue("worst $worst deg over ${a.length()} Moon turns", worst < 0.01)
     }
 
@@ -166,6 +168,7 @@ class SkyProjectionTest {
             prevX?.let { worst = max(worst, abs(x - it)); travelled += abs(x - it) }
             prevX = x
         }
+        println("REPORT ZENITH: Singapore equinox noon, largest step %.2f px per second, %.0f px travelled in 30 min".format(worst, travelled))
         assertTrue("largest step $worst px per second", worst < 3.0)
         assertTrue("crosses the top: $travelled px", travelled > 200)        // measured: 255 px in these 30 minutes
     }
