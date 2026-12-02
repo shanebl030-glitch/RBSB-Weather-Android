@@ -156,8 +156,29 @@ W=$(adb shell dumpsys power 2>/dev/null | grep -i "$PKG" | grep -i "wake" | head
 [ -z "$W" ] && ok "no wake locks held" || { echo "$W"; bad "wake lock held"; }
 adb shell dumpsys jobscheduler 2>/dev/null | grep -A4 "$PKG/androidx.work" | grep -E "Required constraints|Minimum latency|period|PERIODIC|interval" | head -4
 adb shell dumpsys alarm 2>/dev/null | grep -c "$PKG" | sed 's/^/AUDIT ALARMS for the app: /'
+adb logcat -c 2>/dev/null
+T0=$(date +%s)
 adb shell cmd jobscheduler run -f $PKG 0 >/dev/null 2>&1; sleep 25; crashcheck "background check"
-sleep 25; L=$(open_requests); [ "${L:-0}" = 0 ] && ok "the background check closed its location requests" || bad "$L location request(s) left open after the background check"
+# The background check can legitimately hold a location request for up to about 45 s (20 s for a
+# fused or network position, then up to 20 s for GPS when that is stale, on a slow emulator a
+# little more). So wait for every request to close, checking every 5 s, and only fail if one is
+# still open 120 s after the check started: that would be a real leak (it would keep GPS on).
+L=1
+while :; do
+  L=$(open_requests); [ "${L:-0}" = 0 ] && break
+  [ $(( $(date +%s) - T0 )) -ge 120 ] && break
+  sleep 5
+done
+TOOK=$(( $(date +%s) - T0 ))
+if [ "${L:-0}" = 0 ]; then
+  ok "the background check closed its location requests (all closed within ${TOOK} s of starting it)"
+else
+  bad "$L location request(s) still open ${TOOK} s after the background check started"
+fi
+echo "AUDIT LOCATION EVENTS (the app's last 12 location registrations, + opened, - closed):"
+adb shell dumpsys location 2>/dev/null | tr -d '\r' | grep "registration [0-9]*/$PKG" | tail -12 | sed 's/^ */  /'
+echo "AUDIT APP LOG during the background check:"
+adb logcat -d -s RBSB-Weather:I 2>/dev/null | grep -E "My location|Background check" | tail -8 | sed 's/^/  /'
 adb shell dumpsys location 2>/dev/null | grep "$PKG: min/max" | head -3 | sed 's/^ */AUDIT LOCATION USE (since boot): /'
 adb shell dumpsys notification --noredact 2>/dev/null | grep -A2 "pkg=$PKG" | grep -m2 "android.title" | sed 's/^/AUDIT NOTIFICATION /'
 
