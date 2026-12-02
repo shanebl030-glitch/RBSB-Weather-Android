@@ -37,12 +37,12 @@ pl = s.get("places") or s.get("locations") or []
 print("places:", [p.get("name") for p in pl if isinstance(p, dict)], "| keys:", len(s), "| units:", {k: v for k, v in s.items() if "unit" in k.lower()})
 PY
 }
-add_place() {   # $1 search text, $2 result to pick
+add_place() {   # $1 search text, $2 result to pick, $3 match (exact/starts)
   for t in 1 2 3 4; do
     adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
     tap "Add a place" >/dev/null; sleep 2
     adb shell input text "$1"; sleep 10
-    tap "$2" && { sleep 8; return 0; }
+    tap "$2" "${3:-exact}" && { sleep 8; return 0; }
     adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_BACK; sleep 2
   done; return 1; }
 on_home() { adb shell input keyevent KEYCODE_HOME; sleep 4; dump; grep -q "package=\"$PKG\"" "$OUT/ui.xml"; }
@@ -67,7 +67,9 @@ place_widget() {   # through the launcher, as widget.sh does
       WBOX=$(python3 "$HERE/diffbox.py" "$OUT/home-before.png" "$OUT/home-after.png") || WBOX=""
       echo "WIDGET PLACED at ${WBOX:-unknown}"; return 0; fi
   done; return 1; }
-widget_ids() { adb shell dumpsys appwidget 2>/dev/null | tr -d '\r' | grep -E "id=[0-9]+" | grep -c "$PKG" ; }
+widget_ids() {   # widgets of the app bound to a host (the "Widgets:" part of Android's list)
+  adb shell dumpsys appwidget 2>/dev/null | tr -d '\r' > "$OUT/appwidget.txt"
+  awk '/^ *Widgets:/{w=1;next} /^ *(Hosts|Providers|Grants):/{w=0} w' "$OUT/appwidget.txt" | grep -c "$PKG" ; }
 tap_widget() {   # $1 label: the app must come to the front and stay
   [ -n "$WBOX" ] || { bad "$1: widget position unknown"; return; }
   set -- $WBOX "$1"; local cx=$(( ($1 + $3) / 2 )) cy=$(( ($2 + $4) / 2 )) label="$5"
@@ -79,9 +81,12 @@ tap_widget() {   # $1 label: the app must come to the front and stay
 check_step() {   # $1 label, $2 expected versionCode
   local v; v=$(vcode); [ "$v" = "versionCode=$2" ] && ok "$1: installed as an update, $v $(vname)" || bad "$1: $v (expected $2)"
   adb shell input keyevent KEYCODE_HOME; sleep 30; shot "$1-home"
-  on_home && ok "$1: widget still on the home screen" || bad "$1: widget gone from the home screen"
-  [ "$(widget_ids)" -ge 1 ] && ok "$1: widget still bound to the app ($(widget_ids))" || bad "$1: widget not bound"
-  tap_widget "$1"
+  if [ "$WIDGET" = yes ]; then
+    on_home && ok "$1: widget still on the home screen" || bad "$1: widget gone from the home screen"
+    local w; w=$(widget_ids); [ "${w:-0}" -ge 1 ] && ok "$1: widget still bound to the app ($w)" || { bad "$1: widget not bound"; head -40 "$OUT/appwidget.txt"; }
+    tap_widget "$1"
+  else echo "UPGRADE NOTE: $1: no widget on this emulator (it couldn't be placed), widget checks skipped"; fi
+  adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 6
   dump; grep -q "Auckland" "$OUT/ui.xml" && ok "$1: Auckland shown in the app" || bad "$1: Auckland not shown"
   shot "$1-app"
   local h; h=$(snap "$1"); echo "PREFS $1: $h  $(places "$1")"
@@ -104,13 +109,15 @@ for p in POST_NOTIFICATIONS ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION ACCESS_B
 adb emu geo fix 174.8960 -36.9460 >/dev/null
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 8
 add_place Auckland "Auckland, New Zealand" && ok "Auckland added" || bad "couldn't add Auckland"
-add_place Wellington "Wellington, New Zealand" && ok "Wellington added" || echo "(couldn't add Wellington)"
+add_place Wellington "Wellington" starts && ok "Wellington added" || echo "(couldn't add Wellington)"
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 2; tap "Menu" && tap "Settings"; sleep 3
 tap "📍 Use my location" >/dev/null && echo "My location on"; sleep 10
 for i in 1 2 3 4; do adb shell input swipe 540 1800 540 700 300; sleep 1; done
 tap "Temperature in the status bar" >/dev/null && echo "temperature notification on"; sleep 3
 adb shell input keyevent KEYCODE_BACK; sleep 2
-place_widget && ok "widget placed on the home screen" || bad "widget couldn't be placed"
+WIDGET=no
+if place_widget; then WIDGET=yes; ok "widget placed on the home screen"; w=$(widget_ids); echo "widgets bound before the update: $w"; [ "${w:-0}" -ge 1 ] || { bad "widget placed but not found in Android's widget list"; head -40 "$OUT/appwidget.txt"; }
+else [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -le 29 ] && echo "UPGRADE NOTE: the widget can't be placed by the launcher automation on Android 10 (as in the widget check, which runs on 12 and 14)" || bad "widget couldn't be placed"; fi
 sleep 20; shot "0.7.2-home"
 BASE_HASH=$(snap base); echo "PREFS base: $BASE_HASH  $(places base)"; cp "$OUT/base.prefs" "$OUT/0.7.2.prefs"
 v=$(vcode); echo "0.7.2: $v $(vname)"
