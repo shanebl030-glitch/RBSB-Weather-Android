@@ -4,6 +4,18 @@ Created By Shane BlackbuRn
 
 A separate app from RBSB-Weather for the desktop, with its own versions.
 
+## 0.7.2.1 – rollback build (branch `claude/android-0.7.2.1-rollback`, not released, not for merging)
+
+**Exactly the 0.7.2 app** (tag v0.7.2, commit cdf422d), with only the version raised: versionCode 16
+(0.7.2 is 14, 0.7.3 is 15) and versionName 0.7.2.1. Android never installs a lower versionCode over
+a higher one without uninstalling, which would delete settings and saved places. So if 0.7.3 has a
+problem on Shane's phone, this goes back to the 0.7.2 app as a normal update, keeping all data and
+widgets. 0.7.3 doesn't change how settings, places or widgets are stored, so 0.7.2's code reads
+them unchanged. Signed only with Shane's approval, like a release. Any later fix release must use
+versionCode 17 or higher.
+
+- `VersionTest` added (the version shown and compared matches versionName).
+
 ## 0.7.2 – 2026-11-27 (Approved – awaiting publication)
 
 Shane tested the 0.7.2 release candidate on his phone ("everything is working great") and approved it for the stable release. The app is exactly the tested release candidate (commit 562c992); only the signing, the release workflow and the documents changed after it.

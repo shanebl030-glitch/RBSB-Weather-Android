@@ -454,3 +454,12 @@ Nothing is to be merged, tagged or published until he approves.
 **Signing, without a reinstall:** APK key rotation. The release is signed with Shane's key plus a hand-over signed by the old test key, so it updates 0.6.2 and 0.7.x in place and keeps the data. After it, test-key updates are refused. Tested on emulators with a throwaway key; the first try showed Android refuses the hand-over unless the old key keeps the "permission" capability. The key is made by Shane on his own computer (docs/SIGNING.md), and given to the Release workflow only as encrypted secrets of a `release` environment that needs his approval for each run.
 
 Created By Shane BlackbuRn
+
+### 3 Dec 2026: the 0.7.2.1 rollback build
+
+Shane asked for a safe rollback from 0.7.3 that keeps his settings and saved places. Android refuses
+a lower versionCode over a higher one (only debuggable apps can be downgraded), and uninstalling
+deletes the app's data. So the rollback is the 0.7.2 code from tag v0.7.2 with versionCode 16 and
+versionName 0.7.2.1. Not merged or released; signed only with Shane's approval.
+
+Created By Shane BlackbuRn
