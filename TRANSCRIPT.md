@@ -544,3 +544,27 @@ While checking versions for this, found that `Version.kt` on this branch still s
 About and compared by the updater). Fixed to 0.7.3, with `VersionTest` so it can't drift again.
 
 Created By Shane BlackbuRn
+
+### 3 Dec 2026: answers on the release candidate and rollback
+
+**Signed RC from the branch without merging?** Yes. The Release workflow can't do it without changing
+the `release` environment (main only, Shane's approval), which stays unchanged. Instead Shane signs
+the CI build on his own PC with `scripts/sign-candidate.sh`, which repeats the workflow's signing and
+checks the result. Dry run with a throwaway key: the same certificate history and capabilities as
+the published 0.7.2.
+
+**Rollback:** 0.7.2.1 (0.7.2 code, versionCode 16), signed the same way, installed as an update.
+
+**Rehearsal** (throwaway key, Android 10/12/14/15): passed. The first run's FAIL lines were the
+rehearsal script's own mistakes (it read Android's widget list wrongly; the second place's search
+didn't match; Android 10 can't place a widget by automation); fixed and rerun.
+
+**Stability audit on 656a05a:** Android 10, Android 12, the 5" phone and the tablet passed (the tablet's
+single raw memory reading jumped 47 MB at the end while memory held after a trim grew 1 MB: the
+new check working as intended). Android 14 and 15 were inconclusive (the emulator stopped responding:
+system UI crash and launcher ANR on 14; no app crash or ANR recorded); rerun.
+
+Rollback branch: unit tests failed on the slow-earthquake test's aged fixture (fixed on 0.7.3 in
+1c14a44); cherry-picked; 227/227 pass.
+
+Created By Shane BlackbuRn

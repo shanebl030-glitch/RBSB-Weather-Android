@@ -126,3 +126,38 @@ sha256sum -c SHA256SUMS
 apksigner verify --print-certs rbsb-weather-android_0.7.2.apk   # from Android's build-tools
 ```
 The signer's SHA-256 must be the release certificate above (`02f6fc5f…2a60`), never the test key's (`a9618b32…e87c`).
+
+## Release candidates and the rollback build (signed on your own computer)
+
+A release candidate (to try on your phone before merging) and the rollback build are built from
+branches, not main, so the Release workflow can't sign them: its `release` environment only lets
+`main` use your key, and that stays as it is. Instead you sign them on your own computer with
+`scripts/sign-candidate.sh`, which does exactly what the Release workflow does (the test key hands
+over to your key, same capabilities). Your key never leaves your computer; nothing is uploaded.
+
+1. Once: `sudo apt install apksigner` (Linux Mint).
+2. Put in one folder: `sign-candidate.sh`, `rbsb-test.keystore` (the public test key, from
+   `keystore/`) and the test-signed APK built by GitHub Actions.
+3. `bash sign-candidate.sh <test APK> <its SHA-256 from the build> <output APK>`, and type your
+   key's password when asked (once; it isn't stored).
+
+It stops without writing anything if the APK isn't exactly the build named by the checksum, isn't
+a test-key build, or if the result isn't signed with your certificate
+(`02f6fc5fb6aed7bc036d51bb95f05de73d3ba7571f5b9665711efbb5dc7a2a60`) with the test key in its
+history and the same capabilities as the 0.7.2 release. It prints the output's SHA-256.
+
+Rehearsed on 3 Dec 2026 with a throwaway key on Android 10, 12, 14 and 15 emulators (branch
+`repro/upgrade-rehearsal`, not for merging): 0.7.2 signed as the Release workflow signs it, then
+0.7.3 and the 0.7.2.1 rollback signed by this script with Linux Mint's apksigner, each installed
+over the last as a normal update: settings and places byte for byte the same, the home-screen widget
+still there and opening the app; the original 0.7.2 refused over 0.7.3 (version downgrade) and a
+test-key-only build refused.
+
+## Rolling back (keeps settings, saved places and widgets)
+
+Android never installs an older version number over a newer one, and uninstalling deletes the app's
+settings and saved places. So going back from 0.7.3 uses **0.7.2.1**: the 0.7.2 app exactly (tag
+v0.7.2), with only its version number raised (versionCode 16; 0.7.2 is 14, 0.7.3 is 15). 0.7.3
+doesn't change how settings, places or widgets are stored. Signed with your key as above, it
+installs over 0.7.3 like any update. Don't uninstall. Any later fix release must then use
+versionCode 17 or higher.

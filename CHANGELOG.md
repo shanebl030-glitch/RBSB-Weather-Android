@@ -36,6 +36,11 @@ The Sun and Moon where they really are. Shane found (30 Nov 2026, from his phone
 - **`VersionTest`:** the version the app shows and compares is the version Android installs; the credit is spelled exactly.
 - **`LocationCleanupTest`** (stability investigation, 2 Dec): every location request the app makes is closed again, both when no position comes (after the 20 s limit) and straight away when the work is cancelled, on Android 10 and Android 14.
 
+### Release candidate and rollback (3 Dec 2026)
+- **`scripts/sign-candidate.sh`:** signs a branch build with Shane's release key on his own computer, the same way as the Release workflow (the test key hands over to his key, same capabilities), so a release candidate can be tried on his phone without merging into main and without changing the `release` environment. It stops if the input isn't the expected build or the result isn't signed with his certificate and the expected history. See docs/SIGNING.md.
+- **Rollback: 0.7.2.1** (branch `claude/android-0.7.2.1-rollback`, not for merging): the 0.7.2 app with versionCode 16, so it installs over 0.7.3 as an update and keeps settings, places and widgets.
+- **Rehearsed** with a throwaway key on Android 10, 12, 14 and 15 emulators (branch `repro/upgrade-rehearsal`, not for merging): 0.7.2 → 0.7.3 → 0.7.2.1 → a later build. Each installed as an update; settings and places byte for byte the same; the widget stayed and opened the app (not on Android 10, where the test can't place a widget); the original 0.7.2 and a test-key-only build were refused.
+
 ### Stability investigation (2 Dec 2026)
 The stability audit for this branch first failed. Each finding was compared with the same audit run on 0.7.2 (main):
 - **"1 location request left open after the background check" (tablet emulator):** most likely a timing problem in the audit, not a leak.
