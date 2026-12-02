@@ -42,6 +42,11 @@ function Stop-Signing([string]$why) {
 }
 function Get-Sha256([string]$path) { (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLower() }
 function Norm([string]$s) { ($s -replace '[:\s]', '').ToLower() }
+# Signer certificates from "apksigner verify --print-certs". Older apksigner prints
+# "Signer #1 certificate SHA-256 digest: ..", newer (build tools 33+) "V3.0 Signer: certificate SHA-256 digest: ..".
+function Get-SignerCerts([string]$text) {
+    @([regex]::Matches($text, '(?m)^(?:Signer #\d+|V\d(?:\.\d)? Signer:) certificate SHA-256 digest: ([0-9a-fA-F:]+)') | ForEach-Object { Norm $_.Groups[1].Value } | Select-Object -Unique)
+}
 
 # Runs a program and returns @{Code; Out}. Native stderr never becomes a PowerShell error (5.1 safe).
 function Invoke-Tool([string]$exe, [string[]]$argList) {
@@ -111,7 +116,8 @@ function Sign-One([string]$java, [string]$jar, [string]$ks, [string]$in, [string
     if ($got -ne $want) { Stop-Signing "SHA-256 of $in is $got, expected $want (download it again)" }
     Write-Host "SHA-256 OK: $got"
     $v = Invoke-Tool $java @('-jar', $jar, 'verify', '--print-certs', $in)
-    if ($v.Out -notmatch 'Signer #1 certificate SHA-256 digest: ([0-9a-fA-F:]+)' -or (Norm $Matches[1]) -ne $TestCert) { Stop-Signing "$in isn't a test-key build" }
+    $c = Get-SignerCerts $v.Out
+    if ($v.Code -ne 0 -or $c.Count -ne 1 -or $c[0] -ne $TestCert) { Stop-Signing "$in isn't a test-key build (signers: $($c -join ', '))" }
     Write-Host 'Input signed with the test key, as expected'
 
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('rbsb-sign-' + [Guid]::NewGuid().ToString('N'))
@@ -131,8 +137,9 @@ function Sign-One([string]$java, [string]$jar, [string]$ks, [string]$in, [string
         $v = Invoke-Tool $java @('-jar', $jar, 'verify', '--verbose', '--print-certs', '--min-sdk-version', '29', $signed)
         if ($v.Code -ne 0) { Write-Host $v.Out; Stop-Signing 'the signed APK does not verify' }
         if ($v.Out -notmatch 'Verified using v3 scheme \(APK Signature Scheme v3\): true') { Stop-Signing 'no v3 signature' }
-        if ($v.Out -notmatch 'Signer #1 certificate SHA-256 digest: ([0-9a-fA-F:]+)') { Stop-Signing 'no signer found' }
-        $s = Norm $Matches[1]
+        $c = Get-SignerCerts $v.Out
+        if ($c.Count -ne 1) { Stop-Signing "expected one signer, found: $($c -join ', ')" }
+        $s = $c[0]
         if ($s -eq $TestCert) { Stop-Signing 'signed with the TEST key' }
         if ($s -ne $ReleaseCert) { Stop-Signing "signed with an unexpected key ($s), expected $ReleaseCert" }
         $l = Invoke-Tool $java @('-jar', $jar, 'lineage', '--in', $signed, '--print-certs', '-v')

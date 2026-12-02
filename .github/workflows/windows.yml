@@ -71,7 +71,7 @@ jobs:
             foreach ($x in Get-ChildItem $f) { Set-Content -LiteralPath $x.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" }   # as if downloaded from the internet
             return $f
           }
-          function Run($label, $folder, [hashtable]$envs, [bool]$expectOk, [string]$viaCmd) {
+          function Run($label, $folder, [hashtable]$envs, [bool]$expectOk, [string]$viaCmd, [string]$reason = '') {
             foreach ($k in @('RBSB_KEYSTORE','RBSB_SP','RBSB_RELEASE_CERT','RBSB_NO_SYSTEM_JAVA','RBSB_ASSUME_YES')) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
             foreach ($k in $envs.Keys) { Set-Item "Env:$k" $envs[$k] }
             Write-Host ""; Write-Host "================ $label ================"
@@ -87,30 +87,30 @@ jobs:
             $roll = Test-Path (Join-Path $folder 'ROLLBACK-ONLY-IF-NEEDED_RBSB-Weather-Android_0.7.2.1.apk')
             $text = ($out | Out-String)
             if ($expectOk) { $pass = ($text -match 'Done\. Both are signed') -and $ready -and $roll -and ($text -notmatch 'STOPPED') }
-            else { $pass = (-not $ready) -and ($text -match 'STOPPED') -and $code -ne 0 }
-            if ($viaCmd -and -not $expectOk) { $pass = (-not $ready) -and ($text -match 'STOPPED') }
+            else { $pass = (-not $ready) -and ($text -match ('STOPPED: ' + $reason)) -and $code -ne 0 }
             $r = "{0}: {1} (exit {2}, READY file: {3}, ROLLBACK file: {4})" -f $label, $(if ($pass) {'PASS'} else {'FAIL'}), $code, $ready, $roll
             Write-Host "WINTEST $r"; $script:results += $r
           }
           $ok = @{ RBSB_KEYSTORE = $key; RBSB_SP = 'rehearsal'; RBSB_RELEASE_CERT = $fp }
           $f1 = New-Folder 'a-cmd'; Run 'A. double-click launcher (.cmd), system Java, files marked as downloaded' $f1 $ok $true 'cmd'
           $f2 = New-Folder 'b-portable'; Run 'B. no Java on the computer: portable Java downloaded and checked' $f2 ($ok + @{ RBSB_NO_SYSTEM_JAVA = '1'; RBSB_ASSUME_YES = '1' }) $true ''
-          Run 'C. run again: outputs already there' $f1 $ok $false ''
-          $f3 = New-Folder 'd-wrongpass'; Run 'D. wrong password' $f3 @{ RBSB_KEYSTORE = $key; RBSB_SP = 'wrong'; RBSB_RELEASE_CERT = $fp } $false ''
-          $f4 = New-Folder 'e-wrongkey'; Run 'E. a key that is not the release key (real certificate expected)' $f4 @{ RBSB_KEYSTORE = $key; RBSB_SP = 'rehearsal' } $false ''
+          Run 'C. run again: outputs already there' $f1 $ok $false '' 'READY-TO-INSTALL.* is already here'
+          $f3 = New-Folder 'd-wrongpass'; Run 'D. wrong password' $f3 @{ RBSB_KEYSTORE = $key; RBSB_SP = 'wrong'; RBSB_RELEASE_CERT = $fp } $false '' 'your key could not be opened'
+          $f4 = New-Folder 'e-wrongkey'; Run 'E. a key that is not the release key (real certificate expected)' $f4 @{ RBSB_KEYSTORE = $key; RBSB_SP = 'rehearsal' } $false '' 'signed with an unexpected key'
           $f5 = New-Folder 'f-corrupt'; Add-Content -LiteralPath (Join-Path $f5 'NOT-INSTALLABLE_needs-signing_0.7.3.apk') -Value 'x'
-          Run 'F. damaged 0.7.3 download' $f5 $ok $false ''
+          Run 'F. damaged 0.7.3 download' $f5 $ok $false '' 'SHA-256 of NOT-INSTALLABLE_needs-signing_0.7.3.apk'
           $rf = Test-Path (Join-Path $f5 'ROLLBACK-ONLY-IF-NEEDED_RBSB-Weather-Android_0.7.2.1.apk'); Write-Host "WINTEST F. (rollback was signed first, as intended: $rf)"
           $f6 = New-Folder 'g-badjar'; Add-Content -LiteralPath (Join-Path $f6 'apksigner.jar') -Value 'x'
-          Run 'G. damaged apksigner.jar' $f6 $ok $false ''
+          Run 'G. damaged apksigner.jar' $f6 $ok $false '' 'apksigner.jar is not the expected file'
           $f7 = New-Folder 'h-missing'; Remove-Item (Join-Path $f7 'rbsb-test.keystore')
-          Run 'H. a file missing from the folder' $f7 $ok $false ''
+          Run 'H. a file missing from the folder' $f7 $ok $false '' 'missing in this folder: rbsb-test.keystore'
           $f8 = New-Folder 'i-prompt'
-          foreach ($k in @('RBSB_SP')) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
-          Write-Host ""; Write-Host "================ I. password typed at the prompt (piped in) ================"
-          $env:RBSB_KEYSTORE = $key; $env:RBSB_RELEASE_CERT = $fp
-          $o = 'rehearsal' | powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$f8\sign-0.7.3-rc.ps1" 2>&1; $o | ForEach-Object { Write-Host $_ }
-          Write-Host ("WINTEST I. password prompt (informational, CI has no console): " + $(if (($o | Out-String) -match 'Done\. Both') {'signed'} else {'not signed here'}))
+          Write-Host ""; Write-Host "================ I. password typed at the prompt (stdin redirected; 90 s limit) ================"
+          Remove-Item Env:RBSB_SP -ErrorAction SilentlyContinue; $env:RBSB_KEYSTORE = $key; $env:RBSB_RELEASE_CERT = $fp
+          Set-Content -LiteralPath "$env:TEMP\pw.txt" -Value 'rehearsal'
+          $p = Start-Process powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$f8\sign-0.7.3-rc.ps1`"") -RedirectStandardInput "$env:TEMP\pw.txt" -RedirectStandardOutput "$env:TEMP\i-out.txt" -RedirectStandardError "$env:TEMP\i-err.txt" -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "WINTEST I. password prompt (informational): waits for a keyboard, as expected in CI (no console); stopped after 90 s" }
+          else { Get-Content "$env:TEMP\i-out.txt","$env:TEMP\i-err.txt" | ForEach-Object { Write-Host $_ }; Write-Host ("WINTEST I. password prompt (informational): " + $(if (Test-Path (Join-Path $f8 'READY-TO-INSTALL_RBSB-Weather-Android_0.7.3.apk')) {'signed with the password read from the prompt'} else {'not signed (no console)'})) }
           Write-Host ""; Write-Host "================ Verify the outputs of A and B ================"
           $jar = Join-Path $f1 'apksigner.jar'
           foreach ($f in @($f1, $f2)) { foreach ($a in @('READY-TO-INSTALL_RBSB-Weather-Android_0.7.3.apk','ROLLBACK-ONLY-IF-NEEDED_RBSB-Weather-Android_0.7.2.1.apk')) {
