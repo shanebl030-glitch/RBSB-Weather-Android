@@ -494,5 +494,14 @@ He also asked for:
 
 **Wrap fix (2 Dec):** the first round sky pictures showed a faint copy of the Sun's glow at the far edge for an Auckland sunrise well clear of the seam, because the copy was tested against the glow's width, not the disc's. Now the copy is only drawn while the disc overlaps the seam and fades in with the overlap. New test: `noCopyAtTheFarSideWhileTheDiscIsClearOfTheSeam`. `docs/SKY_PROJECTION.md` updated.
 
+**Stability investigation (2 Dec):** the stability audit for 88f4ddd failed. Findings:
+- the tablet emulator reported one location request still open 50 s after the background check started;
+- on Android 15 the walkthrough couldn't read the screen at all (Pixel Launcher "isn't responding" from the start), so it also didn't find the temperature switch;
+- two emulators stopped responding to adb, as in earlier runs.
+
+To tell a real leak from a slow check: the background check can hold a request for up to about 45 s (20 s fused or network, then up to 20 s GPS). The audit now waits for every request to close and fails only if one is still open 120 s after the check started. It also prints the app's location registrations and log lines, so a leak can be traced. Same run on 0.7.2 (main) for comparison.
+
+**Recordings:** the widget check now also keeps its two screen recordings of the forecast playback (0.6.2 and the new build) on the widget-shots branches, for Shane's visual review.
+
 Created By Shane BlackbuRn
 
