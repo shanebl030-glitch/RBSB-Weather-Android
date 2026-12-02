@@ -43,7 +43,10 @@ The stability audit for this branch first failed. Each finding was compared with
   - The new test above pins down the app's side.
   - The location code is unchanged since 0.7.2.
 - **Android 15 walkthrough (temperature switch not found):** the emulator's Pixel Launcher was "not responding" from the start, so nothing on screen could be read. On the re-run the walkthrough passed, including the temperature notification.
-- **"The emulator stopped responding" (Nexus 5, Android 15, Android 12):** inconclusive runs where the emulator itself stopped answering. The same thing happens on 0.7.2 (main) in the same audit. No crash or "isn't responding" of the app was recorded in any run.
+- **One ANR on 0.7.2 (main), Android 12, random use (an existing issue, not caused by 0.7.3):** the comparison run on main caught one "isn't responding". Android's trace shows the main thread waiting for the emulator's software graphics to finish drawing a frame ("Input dispatching timed out, no focused window"), while the emulator logged graphics-buffer errors.
+  - Not reproduced since: 4 more Android 12 runs on 0.7.2 and 4 on 0.7.3 (walkthrough plus 5 rounds of random use each), plus the full audits on this branch. All had no crash and no ANR.
+  - Still open: the cause isn't proven, and it may also happen on a real, heavily loaded phone. It needs watching on Shane's phone.
+- **"The emulator stopped responding" (Nexus 5, Android 15, Android 12):** inconclusive runs where the emulator itself stopped answering. The same thing happens on 0.7.2 (main) in the same audit. Apart from the one ANR above, no crash or "isn't responding" of the app was recorded. The small-phone (Nexus 5) emulator stopped responding in most runs on both versions, so random use on a small screen is the least-covered case.
 
 ## 0.7.2 – 2026-11-27 (released)
 

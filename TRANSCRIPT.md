@@ -508,5 +508,11 @@ To tell a real leak from a slow check: the background check can hold a request f
 - **Emulators stopping responding:** Nexus 5 and Android 15 here; Android 12 and Nexus 5 on 0.7.2. The same environment problem appears on 0.7.2 with the same audit.
 - **Added `LocationCleanupTest`,** so a real request leak would fail the unit tests.
 
+**Stability investigation, conclusion (2 Dec):**
+- **Location finding:** an audit timing problem, not a leak. Requests close at their 20 s limit; `LocationCleanupTest` passes on Android 10 and 14; the full audit on d936a8e passed on Android 10, 12, 15 and the tablet.
+- **Android 15 finding:** a frozen emulator launcher; it passed on the re-runs.
+- **New, existing in 0.7.2:** one ANR on Android 12 (main thread waiting for the emulator's software graphics). It didn't reproduce in 8 repeat runs (4 on 0.7.2, 4 on 0.7.3; branches `repro/anr-api31-*`, not for merging) or in the full audits. Left open and reported to Shane, to watch on his phone.
+- **Nexus 5 emulator:** stopped responding in most runs on both versions. Random use on a small screen is under-tested.
+
 Created By Shane BlackbuRn
 
