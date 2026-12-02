@@ -1,0 +1,90 @@
+# Update and rollback rehearsal (repro branch, not for merging). Created By Shane BlackbuRn
+name: Update rehearsal
+on:
+  push:
+    branches: ["repro/upgrade-*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: v0.7.2, path: old }
+      - uses: actions/checkout@v4
+        with: { ref: claude/android-0.7.2.1-rollback, path: rb }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build 0.7.2, 0.7.3, 0.7.2.1 (and 0.7.3 as versionCode 17 and 18), test-key signed as CI builds them
+        run: |
+          set -e; mkdir -p d
+          ./gradlew --no-daemon assembleRelease; cp app/build/outputs/apk/release/app-release.apk d/t-0.7.3.apk
+          (cd old && ./gradlew --no-daemon assembleRelease); cp old/app/build/outputs/apk/release/app-release.apk d/t-0.7.2.apk
+          (cd rb && ./gradlew --no-daemon assembleRelease); cp rb/app/build/outputs/apk/release/app-release.apk d/t-0.7.2.1.apk
+          for vc in 17 18; do sed -i "s/versionCode = [0-9]*/versionCode = $vc/" app/build.gradle.kts; ./gradlew --no-daemon assembleRelease; cp app/build/outputs/apk/release/app-release.apk d/t-0.7.3-vc$vc.apk; done
+          git checkout app/build.gradle.kts
+          sha256sum d/*.apk
+      - name: A throwaway rehearsal "release" key (never Shane's)
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/r.p12" -storetype PKCS12 -storepass rehearsal -alias rbsb-release -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Rehearsal key, O=RBSB-Weather, C=NZ"
+          FP=$(keytool -list -v -keystore "$RUNNER_TEMP/r.p12" -storepass rehearsal -alias rbsb-release | grep -m1 "SHA256:" | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "FP=$FP" >> $GITHUB_ENV; echo "rehearsal certificate $FP"
+      - name: 0.7.2 signed exactly as the Release workflow signs (Android build tools' apksigner)
+        run: |
+          set -e
+          AS=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1); echo "$AS"
+          K="$RUNNER_TEMP/r.p12"; export SP=rehearsal KP=rehearsal
+          "$AS" rotate --out "$RUNNER_TEMP/lineage.bin" \
+            --old-signer --ks keystore/rbsb-test.keystore --ks-pass pass:rbsbtest --ks-key-alias rbsbtest \
+              --set-installed-data true --set-permission true --set-rollback false --set-shared-uid false --set-auth false \
+            --new-signer --ks "$K" --ks-pass env:SP --ks-key-alias rbsb-release --key-pass env:KP
+          "$AS" sign --ks keystore/rbsb-test.keystore --ks-pass pass:rbsbtest --ks-key-alias rbsbtest \
+            --next-signer --ks "$K" --ks-pass env:SP --ks-key-alias rbsb-release --key-pass env:KP \
+            --lineage "$RUNNER_TEMP/lineage.bin" --rotation-min-sdk-version 28 --out d/r-0.7.2.apk d/t-0.7.2.apk
+          "$AS" verify --print-certs d/r-0.7.2.apk | grep -m1 "SHA-256"
+      - name: 0.7.3, 0.7.2.1 and 0.7.3 (vc 17) signed by scripts/sign-candidate.sh with Linux Mint's apksigner
+        run: |
+          set -e
+          sudo apt-get install -y -qq apksigner >/dev/null; apksigner version 2>/dev/null || true
+          for v in 0.7.3 0.7.2.1 0.7.3-vc17; do
+            RBSB_KEYSTORE="$RUNNER_TEMP/r.p12" RBSB_SP=rehearsal RBSB_RELEASE_CERT="$FP" APKSIGNER=/usr/bin/apksigner \
+              bash scripts/sign-candidate.sh d/t-$v.apk "$(sha256sum d/t-$v.apk | awk '{print $1}')" d/r-$v.apk
+          done
+          rm -f "$RUNNER_TEMP/r.p12"; ls -la d
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: d/, retention-days: 3 }
+
+  rehearsal:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 31, 34, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: d }
+      - name: Picture tool
+        run: python3 -m pip install --quiet pillow || pip install --quiet --break-system-packages pillow
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Update and rollback on Android API ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          heap-size: 256M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/emulator/upgrade.sh d upgrade-out
