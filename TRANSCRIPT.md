@@ -503,5 +503,10 @@ To tell a real leak from a slow check: the background check can hold a request f
 
 **Recordings:** the widget check now also keeps its two screen recordings of the forecast playback (0.6.2 and the new build) on the widget-shots branches, for Shane's visual review.
 
+**Stability comparison (2 Dec):** the new audit was run on this branch (db162b9) and on 0.7.2 + the test fix (2a8097f); the old audit was also run on 0.7.2 (b142412).
+- **This branch, wherever the emulator stayed up (Android 10, 12, 14, tablet):** every check passed. That includes no crash or ANR, memory levelling off, and every location request closed (the log shows each closing at its 20 s limit).
+- **Emulators stopping responding:** Nexus 5 and Android 15 here; Android 12 and Nexus 5 on 0.7.2. The same environment problem appears on 0.7.2 with the same audit.
+- **Added `LocationCleanupTest`,** so a real request leak would fail the unit tests.
+
 Created By Shane BlackbuRn
 

@@ -32,6 +32,18 @@ The Sun and Moon where they really are. Shane found (30 Nov 2026, from his phone
 - **`MoonLitSideTest`:** the lit side measured from the pixels of the real Moon picture, in both hemispheres, with the Sun up and down.
 - **`SkyMomentsTest`:** pictures of 50 fixed moments for the before/after review.
 - **Replaced:** the old tests that expected the fixed arc (`arcGoesFromBottomLeftThroughTheTopToBottomRight`, `sunProgress`, `sunAndMoonFollowTheirArcs`). They checked the behaviour that was wrong.
+- **`LocationCleanupTest`** (stability investigation, 2 Dec): every location request the app makes is closed again, both when no position comes (after the 20 s limit) and straight away when the work is cancelled, on Android 10 and Android 14.
+
+### Stability investigation (2 Dec 2026)
+The stability audit for this branch first failed. Each finding was compared with the same audit run on 0.7.2 (main):
+- **"1 location request left open after the background check" (tablet emulator):** most likely a timing problem in the audit, not a leak.
+  - The audit's location log shows every request closing at its 20 s limit (fused or network first, then GPS when no recent fix: up to about 45 s in all).
+  - The audit had checked only 50 s after starting the check, on a slow emulator.
+  - The audit now waits for the requests to close, fails only if one is still open after 120 s, and prints the registrations.
+  - The new test above pins down the app's side.
+  - The location code is unchanged since 0.7.2.
+- **Android 15 walkthrough (temperature switch not found):** the emulator's Pixel Launcher was "not responding" from the start, so nothing on screen could be read. On the re-run the walkthrough passed, including the temperature notification.
+- **"The emulator stopped responding" (Nexus 5, Android 15, Android 12):** inconclusive runs where the emulator itself stopped answering. The same thing happens on 0.7.2 (main) in the same audit. No crash or "isn't responding" of the app was recorded in any run.
 
 ## 0.7.2 – 2026-11-27 (released)
 
