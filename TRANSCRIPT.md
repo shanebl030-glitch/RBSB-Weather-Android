@@ -568,3 +568,21 @@ Rollback branch: unit tests failed on the slow-earthquake test's aged fixture (f
 1c14a44); cherry-picked; 227/227 pass.
 
 Created By Shane BlackbuRn
+
+### 3 Dec 2026, 08:29-08:32: "package conflicts" and a simpler process
+
+Shane tried installing the test-signed 0.7.3 APK from the review files and got "App not installed
+as package conflicts with an existing package". This was expected: that file isn't signed with his
+key, so Android refused it and changed nothing (0.7.2 and his data untouched). He asked that any APK
+meant for installation be clearly marked ready to install, for a straightforward update process
+(nothing like the Galaxy Watch install), and simple Linux Mint signing steps including the
+rollback, without weakening signing security or the release workflow.
+
+Done: `scripts/sign-0.7.3-rc.sh` (one command, one password, rollback signed first, outputs named
+READY-TO-INSTALL_ / ROLLBACK-ONLY-IF-NEEDED_), unsigned inputs renamed NOT-INSTALLABLE_needs-signing_,
+and docs/HOW_TO_UPDATE_0.7.3.md. Tested with a throwaway key: success, wrong password, wrong key,
+files already present, key in another place; nothing is written on any failure. The release
+workflow and the `release` environment are unchanged. The kit is sent only once the Android 14 and
+15 stability reruns pass.
+
+Created By Shane BlackbuRn

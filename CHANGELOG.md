@@ -38,6 +38,7 @@ The Sun and Moon where they really are. Shane found (30 Nov 2026, from his phone
 
 ### Release candidate and rollback (3 Dec 2026)
 - **`scripts/sign-candidate.sh`:** signs a branch build with Shane's release key on his own computer, the same way as the Release workflow (the test key hands over to his key, same capabilities), so a release candidate can be tried on his phone without merging into main and without changing the `release` environment. It stops if the input isn't the expected build or the result isn't signed with his certificate and the expected history. See docs/SIGNING.md.
+- **`scripts/sign-0.7.3-rc.sh`:** one command for Shane: signs the 0.7.2.1 rollback first and then 0.7.3, asking for the key's password once, and names the results `READY-TO-INSTALL_…0.7.3.apk` and `ROLLBACK-ONLY-IF-NEEDED_…0.7.2.1.apk`. The unsigned builds are named `NOT-INSTALLABLE_needs-signing_…`. Step-by-step guide: docs/HOW_TO_UPDATE_0.7.3.md.
 - **Rollback: 0.7.2.1** (branch `claude/android-0.7.2.1-rollback`, not for merging): the 0.7.2 app with versionCode 16, so it installs over 0.7.3 as an update and keeps settings, places and widgets.
 - **Rehearsed** with a throwaway key on Android 10, 12, 14 and 15 emulators (branch `repro/upgrade-rehearsal`, not for merging): 0.7.2 → 0.7.3 → 0.7.2.1 → a later build. Each installed as an update; settings and places byte for byte the same; the widget stayed and opened the app (not on Android 10, where the test can't place a widget); the original 0.7.2 and a test-key-only build were refused.
 
