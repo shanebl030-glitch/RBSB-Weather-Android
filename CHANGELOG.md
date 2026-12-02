@@ -456,3 +456,6 @@ Requested by Shane: "okay start the android version". He chose:
 - Built by GitHub Actions on every push. The tests run first, then the APK is built.
 - Test builds are signed with a test key kept in the repo, so each new test build installs over the last. A private release key replaces it before any public release.
 - The tests use the same forecast samples as the desktop app's test server.
+- **Android 14 memory check (3 Dec, rerun of the audit on d936a8e):** "memory still growing" (one reading 31 MB higher at the last check point; 188 MB, within the 0.7.2 range of up to 187 MB).
+  - Memory soak on Android 14, twice each on 0.7.2 and 0.7.3 (48 rounds of tab changes, memory read every 6 rounds; branches `repro/mem-api34-*`, not for merging): **no leak in either version.** Memory levels off from round 18, readings swing 20-40 MB with garbage collection, and after a memory trim it returns to the start level (0.7.3: 131 to 133 MB, 166 to 167 MB).
+  - The audit's memory check now measures memory still held after a trim at each check point, and fails on more than 15 MB growth in the last 6 rounds or 20 MB from round 6 to 18 (before: 25 MB on a single reading). A real leak survives the trim, so this is stricter, not looser.

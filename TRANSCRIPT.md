@@ -516,3 +516,17 @@ To tell a real leak from a slow check: the background check can hold a request f
 
 Created By Shane BlackbuRn
 
+
+### 3 Dec 2026: Android 14 memory check
+
+Shane put the Galaxy Watch on hold (2 Dec, 20:24) and asked to focus on releasing Desktop 2.5.2 and
+Android 0.7.3, including the outstanding stability checks. The Android 14 audit job on d936a8e had
+hit its 170-minute limit; rerun, it failed one check: "memory still growing" (+31 MB at the last of
+three check points, 188 MB). Not dismissed: every earlier audit's memory readings were compared
+(0.7.2 main also reached 187 MB at one point and then dropped), and a memory soak was run on Android
+14, twice each for 0.7.2 and 0.7.3 (48 rounds of tab changes, read every 6 rounds, then a memory
+trim). Result: no leak in either version; memory levels off and returns to its start level after
+the trim. The audit's memory check now reads the memory still held after a trim at each check point
+(stricter thresholds: 15 MB / 20 MB). CI rerun on this change.
+
+Created By Shane BlackbuRn

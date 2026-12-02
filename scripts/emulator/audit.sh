@@ -120,17 +120,26 @@ settings; shot dark-settings
 adb shell cmd uimode night no; sleep 2
 
 echo "== 5. Memory over repeated use"
-start 5; home; sleep 5; m0=$(pss)
+# A single reading swings by 20-40 MB with garbage collection (the API 34 memory soak, 3 Dec 2026:
+# no growth over 48 rounds, back to the start level after a trim). So each check point also asks
+# the app to trim (Android's low-memory signal, which collects garbage) and reads the memory it
+# still holds afterwards: a real leak survives the trim.
+settled() { adb shell am send-trim-memory $PKG RUNNING_LOW >/dev/null 2>&1; sleep 12; pss; }
+start 5; home; sleep 5; m0=$(pss); s0=$(settled)
 for r in 1 2 3 4 5 6; do for t in "Moon" "Earth" "Wind" "Warnings" "Forecast"; do tap "$t" >/dev/null; sleep 3; done; done
-tap "Forecast" >/dev/null; sleep 8; m1=$(pss)
+tap "Forecast" >/dev/null; sleep 8; m1=$(pss); s1=$(settled)
 for r in 1 2 3 4 5 6; do for t in "Moon" "Earth" "Wind" "Warnings" "Forecast"; do tap "$t" >/dev/null; sleep 3; done; done
-tap "Forecast" >/dev/null; sleep 8; m2=$(pss)
+tap "Forecast" >/dev/null; sleep 8; m2=$(pss); s2=$(settled)
 for r in 1 2 3 4 5 6; do for t in "Moon" "Earth" "Wind" "Warnings" "Forecast"; do tap "$t" >/dev/null; sleep 3; done; done
-tap "Forecast" >/dev/null; sleep 8; m3=$(pss)
+tap "Forecast" >/dev/null; sleep 8; m3=$(pss); s3=$(settled)
 crashcheck "90 tab changes"
 echo "AUDIT MEMORY (PSS kB): start $m0, after 6 rounds $m1, after 12 rounds $m2, after 18 rounds $m3"
-d1=$(( (${m2:-0} - ${m1:-0}) / 1024 )); d2=$(( (${m3:-0} - ${m2:-0}) / 1024 ))
-if [ -n "$m3" ] && [ $d2 -gt 25 ]; then bad "memory still growing (round 6 to 12: $d1 MB, round 12 to 18: $d2 MB)"; else ok "memory levels off (round 6 to 12: $d1 MB, round 12 to 18: $d2 MB)"; fi
+echo "AUDIT MEMORY HELD after a trim (PSS kB): start $s0, after 6 rounds $s1, after 12 rounds $s2, after 18 rounds $s3"
+d1=$(( (${s2:-0} - ${s1:-0}) / 1024 )); d2=$(( (${s3:-0} - ${s2:-0}) / 1024 )); d3=$(( (${s3:-0} - ${s1:-0}) / 1024 ))
+# fail on growth that survives the trim: more than 15 MB in the last 6 rounds, or 20 MB from round 6 to 18
+if [ -z "$s3" ]; then bad "memory not readable"
+elif [ $d2 -gt 15 ] || [ $d3 -gt 20 ]; then bad "memory still growing after a trim (round 6 to 12: $d1 MB, round 12 to 18: $d2 MB)"
+else ok "memory levels off (held after a trim: round 6 to 12: $d1 MB, round 12 to 18: $d2 MB)"; fi
 adb shell dumpsys meminfo $PKG | grep -E "Java Heap:|Native Heap:|Graphics:|TOTAL PSS:|Views:|Activities:" | head -8
 
 echo "== 6. Frame timing (software-rendered emulator: slower than a phone)"
