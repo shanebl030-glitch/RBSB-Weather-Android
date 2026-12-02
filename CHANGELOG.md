@@ -15,6 +15,7 @@ them unchanged. Signed only with Shane's approval, like a release. Any later fix
 versionCode 17 or higher.
 
 - `VersionTest` added (the version shown and compared matches versionName).
+- Test fix from 0.7.3 (commit 1c14a44): the slow-earthquake test's sample quakes had aged out of the one-week store on 29 Nov 2026 (a test date problem, not an app change).
 
 ## 0.7.2 – 2026-11-27 (Approved – awaiting publication)
 
