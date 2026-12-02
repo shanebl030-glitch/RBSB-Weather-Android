@@ -1,0 +1,24 @@
+# Windows signing test, stage 1 (repro branch, not for merging): publish Google's apksigner.jar
+# from the Android build tools (the same tools the Release workflow signs with). Created By Shane BlackbuRn
+name: Windows signing - apksigner.jar
+on:
+  push:
+    branches: ["repro/windows-signing"]
+permissions:
+  contents: write
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: apksigner.jar from the newest installed build tools
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); echo "build tools: $BT"
+          mkdir -p out && cp "$BT/lib/apksigner.jar" out/
+          cd out && sha256sum apksigner.jar | tee apksigner.jar.sha256
+          unzip -p apksigner.jar META-INF/MANIFEST.MF | tr -d '\r'
+          unzip -o -q apksigner.jar 'com/android/apksigner/ApkSignerTool.class' -d cls && echo "class major version: $(od -An -j6 -N2 -tu1 cls/com/android/apksigner/ApkSignerTool.class | awk '{print $1*256+$2}')"; rm -rf cls
+          echo "$(basename $BT)" > BUILD_TOOLS_VERSION.txt
+          git init -q -b kit-apksigner && git add -A
+          git -c user.name="RBSB-Weather CI" -c user.email="ci@users.noreply.github.com" commit -q -m "apksigner.jar from Android build tools $(basename $BT)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" kit-apksigner
