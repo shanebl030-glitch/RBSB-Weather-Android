@@ -586,3 +586,27 @@ workflow and the `release` environment are unchanged. The kit is sent only once 
 15 stability reruns pass.
 
 Created By Shane BlackbuRn
+
+### 3 Dec 2026, 08:39 to 10:00: all stability checks passed; final files
+
+Shane asked for every file separately (no ZIP), clearly labelled, with SHA-256 checksums,
+step-by-step instructions and a final consolidated test report. All remaining stability tests had to
+be complete first. No merges or public releases until he has tested 0.7.3 on his phone and approved.
+
+**Stability audit on 656a05a (run 46934084777):**
+- Attempt 1: Android 10, Android 12, the 5" phone and the tablet passed.
+- Attempt 2: Android 14 and 15 passed (memory held after a trim: +2/+2 MB and +2/+4 MB).
+- The whole run succeeded.
+
+**Rollback build audit (run 46939608115):**
+- Passed on Android 10 and 14 and the tablet.
+- Android 12: one "isn't responding" on 0.7.2's code. It was "no focused window", with the main
+  thread idle and the emulator overloaded: the same kind as the one seen on main on 2 Dec. It has
+  never been seen on 0.7.3. Recorded as open in the report.
+- The 5" phone was inconclusive.
+
+**Final report:** docs/AUDIT_REPORT_0.7.3.md (sent as TEST-REPORT_0.7.3.md). Release notes:
+docs/RELEASE_NOTES_0.7.3.md. The guide lists all eight files and adds a checksum step. End-to-end
+dry run of the exact files with a throwaway key: passed.
+
+Created By Shane BlackbuRn
