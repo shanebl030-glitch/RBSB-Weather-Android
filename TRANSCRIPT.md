@@ -610,3 +610,21 @@ docs/RELEASE_NOTES_0.7.3.md. The guide lists all eight files and adds a checksum
 dry run of the exact files with a throwaway key: passed.
 
 Created By Shane BlackbuRn
+
+### 3 Dec 2026, 10:49 to 11:25: Windows signing (stopped by Shane)
+
+Shane asked for a Windows PowerShell 5.1 version of the signing scripts (at work, no Linux), then
+cancelled: he'll sign at home on Linux Mint with the kit sent at about 10:00, which is unchanged.
+
+**Where it stopped (branch `repro/windows-signing`, not for merging; nothing delivered):**
+- The first test on a real Windows PowerShell 5.1 machine found that newer apksigner (Android build
+  tools 37) prints "V3.0 Signer: certificate ..." instead of "Signer #1 certificate ...", so the
+  Windows script rejected the genuine input.
+- After the fix, the second test failed on a strict-mode error in the script itself.
+- Nothing was signed in either test, and the Windows scripts were never sent.
+- The Linux kit is unaffected: Linux Mint's apksigner (31.0.2) prints the older form, and the kit
+  was tested end to end with it.
+- **Follow-up:** make `sign-candidate.sh` accept both forms, for newer apksigner versions. It was
+  written and tested, then not committed, so the repository matches the kit Shane has.
+
+Created By Shane BlackbuRn
