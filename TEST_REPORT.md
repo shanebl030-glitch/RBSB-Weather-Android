@@ -4,14 +4,21 @@ Created By Shane BlackbuRn
 
 | Item | Result |
 |---|---|
-| Version | 0.7.2 (release candidate, not released) |
-| Date | 2026-11-27 |
+| Version | 0.7.3 (release candidate, not released; 0.7.2 released 27 Nov) |
+| Date | 2026-12-03 |
 | Where | GitHub Actions: Ubuntu 26.04 runner, JDK 17 (Temurin), Gradle 8.14.3, Android Gradle Plugin 8.10.1, Kotlin 2.1.21, Compose BOM 2025.05.01, compile/target SDK 35, min SDK 29 |
 | Command | `./gradlew testDebugUnitTest`, then `./gradlew assembleRelease` |
-| Tests | 224 run, 224 passed (GitHub Actions, commit 562c992). Final audit: docs/AUDIT_REPORT_0.7.2.md |
+| Tests | 246 run, 246 passed (GitHub Actions run 46934084795, commit 656a05a). Final report: docs/AUDIT_REPORT_0.7.3.md. (0.7.2: 224 of 224, docs/AUDIT_REPORT_0.7.2.md) |
 | Earlier | 180+ run, all passed on GitHub Actions (see the CI run for this commit), plus the emulator check (run 45069457909): every step passed, no crash |
 
 ## What's tested
+
+**0.7.3: final report** (every result in docs/AUDIT_REPORT_0.7.3.md):
+- 246 of 246 automated tests pass, including the new sky accuracy tests and `VersionTest`. Lint has 0 errors.
+- Stability audit on commit 656a05a: passed on Android 10, 12, 14 and 15, the 5" phone and the tablet. Android 14 and 15 passed on the second attempt; the first time, the emulator itself stopped responding.
+- Memory: no leak in a 48-round soak on both 0.7.2 and 0.7.3. The audit now reads the memory held after a trim, a stricter check.
+- Update and rollback rehearsal on Android 10, 12, 14 and 15 (0.7.2 → 0.7.3 → 0.7.2.1 → later): every step installed as an update; settings and places were byte for byte the same; the widget stayed.
+- Not tested yet: Shane's phone.
 
 **0.7.2: the final audit** (details and every result in docs/AUDIT_REPORT_0.7.2.md):
 - **New tests:**
