@@ -530,3 +530,17 @@ the trim. The audit's memory check now reads the memory still held after a trim 
 (stricter thresholds: 15 MB / 20 MB). CI rerun on this change.
 
 Created By Shane BlackbuRn
+
+### 3 Dec 2026, 06:36: Option A, release candidate and rollback
+
+Shane chose Option A (0.7.3 installed over 0.7.2 as a normal update: settings, saved places and
+widgets kept, same package name, same production signing identity and lineage, no uninstall, all
+stability checks passed first). Before proceeding he asked: can a production-signed release
+candidate be built from the development branch without merging into main; and a safe rollback that
+keeps his settings and saved places. Production signing needs his review and explicit approval.
+Desktop: he is testing the supplied 2.5.2 .deb before approving PR #17. Watch stays on hold.
+
+While checking versions for this, found that `Version.kt` on this branch still said 0.7.2 (shown in
+About and compared by the updater). Fixed to 0.7.3, with `VersionTest` so it can't drift again.
+
+Created By Shane BlackbuRn

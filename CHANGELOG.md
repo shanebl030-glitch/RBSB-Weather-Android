@@ -18,6 +18,7 @@ The Sun and Moon where they really are. Shane found (30 Nov 2026, from his phone
 - **Daylight, twilight and the Sun's warm colour come from the Sun's real altitude,** so polar places and every latitude look right; the sunrise and sunset times shown are still the provider's.
 - **Clouds, rain and snow drift the right way in both hemispheres:** east is on the right looking north and on the left looking south. Before, east was always on the right.
 - **Forecast playback shows the true sky for each moment** (the scene's clock, now plus the offset), with that instant's Moon phase.
+- **The app said it was 0.7.2** (About, Updates, crash and connection reports, and the version the updater compares): `Version.kt` hadn't been changed with `versionName`. Found on 3 Dec while preparing the release candidate. Now 0.7.3. Without this, once 0.7.3 was published the updater would have kept offering 0.7.3 to a phone already on it (the Release workflow would also have stopped on the mismatch).
 
 ### Tests added
 - **`SkyPositionsTest`:** the Sun's and Moon's positions, bright limb, parallactic angle and illumination against `sky_reference.json` (2,520 moments, 6 test places plus East Tāmaki, both solstices, both equinoxes and 30 Nov; PyEphem 4.2.1, every value cross-checked with Astropy 8.0.3). The file is identical in the desktop and Galaxy Watch repositories (SHA-256 checked).
@@ -32,6 +33,7 @@ The Sun and Moon where they really are. Shane found (30 Nov 2026, from his phone
 - **`MoonLitSideTest`:** the lit side measured from the pixels of the real Moon picture, in both hemispheres, with the Sun up and down.
 - **`SkyMomentsTest`:** pictures of 50 fixed moments for the before/after review.
 - **Replaced:** the old tests that expected the fixed arc (`arcGoesFromBottomLeftThroughTheTopToBottomRight`, `sunProgress`, `sunAndMoonFollowTheirArcs`). They checked the behaviour that was wrong.
+- **`VersionTest`:** the version the app shows and compares is the version Android installs; the credit is spelled exactly.
 - **`LocationCleanupTest`** (stability investigation, 2 Dec): every location request the app makes is closed again, both when no position comes (after the 20 s limit) and straight away when the work is cancelled, on Android 10 and Android 14.
 
 ### Stability investigation (2 Dec 2026)
