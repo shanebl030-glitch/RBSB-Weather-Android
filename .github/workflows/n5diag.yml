@@ -1,0 +1,54 @@
+# Diagnosis (repro branch, not for merging; no app change): the 5" phone (Nexus 5 profile) stability
+# job's emulator disappears during random use. Same test, side by side: 0.7.2 (released) and 0.7.3,
+# twice each, plus the runner's kernel log and memory afterwards. Created By Shane BlackbuRn
+name: Nexus 5 diagnosis
+on:
+  push:
+    branches: ["repro/nexus5-diag"]
+permissions:
+  contents: read
+jobs:
+  n5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ["0.7.2", "0.7.3"]
+        rep: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: v0.7.2, path: old }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build ${{ matrix.app }}
+        run: |
+          if [ "${{ matrix.app }}" = "0.7.2" ]; then (cd old && ./gradlew --no-daemon assembleRelease) && cp old/app/build/outputs/apk/release/app-release.apk app.apk
+          else ./gradlew --no-daemon assembleRelease && cp app/build/outputs/apk/release/app-release.apk app.apk; fi
+          free -m
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Random use on the Nexus 5 profile (the stability job's settings and script)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 5
+          ram-size: 3072M
+          heap-size: 256M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb shell wm size; ( while true; do echo "HOSTMEM $(date +%T) $(free -m | awk '/Mem:/{print "used",$3,"free",$4,"avail",$7}') qemu=$(pgrep -c -f qemu-system || true)"; sleep 30; done ) & bash scripts/emulator/stress.sh app.apk stress-out 1500; S=$?; echo "DIAG ${{ matrix.app }} rep ${{ matrix.rep }}: STRESS EXIT $S"; kill %1 2>/dev/null; true
+      - name: The runner's kernel log and memory afterwards
+        if: always()
+        run: |
+          free -m
+          sudo dmesg -T | grep -i -E "oom|killed process|out of memory|qemu|segfault|general protection" | tail -20 || true
+          ls -la ~/.android/avd/*.avd/*.log 2>/dev/null; tail -40 ~/.android/avd/*.avd/*.log 2>/dev/null || true
