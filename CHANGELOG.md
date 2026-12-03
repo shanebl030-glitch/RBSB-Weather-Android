@@ -4,6 +4,59 @@ Created By Shane BlackbuRn
 
 A separate app from RBSB-Weather for the desktop, with its own versions.
 
+## 0.7.3 – in development (branch `claude/android-astro-sky-0.7.3`, not released)
+
+The Sun and Moon where they really are. Shane found (30 Nov 2026, from his phone and widget) that the Sun and Moon looked astronomically wrong: the Sun lower-left and the Moon's lit side upper-right, both rising on the left. Investigation and proposal approved 2 Dec 2026. The same correction follows for the Galaxy Watch and the desktop (2.5.2). No other change.
+
+### Fixed
+- **The Sun and Moon are placed from their real direction and height** (`SkyProjection.kt`, `docs/SKY_PROJECTION.md`).
+  - **Cause:** before, each was put on a fixed arc by how far it was between its own rise and set: always rising bottom-left and setting bottom-right, the same height all year. South of the equator that was a mirror image, and the Sun and Moon were never placed relative to each other. In polar day and night there are no rise or set times, and the Sun was drawn high up at a fixed point.
+  - **Now:** the sky looks towards the equator (north from the Southern Hemisphere, south from the Northern) and shows the whole horizon across the width. In the Southern Hemisphere the Sun and Moon rise on the right and set on the left; in the Northern, the reverse. Rise points and heights follow the seasons; the midnight Sun circles low through the north; in polar night the Sun is never drawn.
+  - **Wrap:** where the view's two ends meet (behind you), a body is drawn at both ends while its disc overlaps that seam, the copy fading in with the overlap, so it slides off one side and onto the other with no jump. Its glow never shows at the far side while the disc is clear of the seam (found in the first round Watch pictures: a faint copy of the glow at the far edge for a sunrise 65° from the seam).
+- **The Moon's lit side is as it really appears in the sky,** including when the Sun is below the horizon: the bright limb and parallactic angle, carried through the same projection. The NASA textures and lighting are unchanged.
+- **The Moon's position allows for its parallax** (seen from the ground, not from Earth's centre): up to 1 degree lower than before, so moonrise and moonset on screen match the almanac.
+- **Daylight, twilight and the Sun's warm colour come from the Sun's real altitude,** so polar places and every latitude look right; the sunrise and sunset times shown are still the provider's.
+- **Clouds, rain and snow drift the right way in both hemispheres:** east is on the right looking north and on the left looking south. Before, east was always on the right.
+- **Forecast playback shows the true sky for each moment** (the scene's clock, now plus the offset), with that instant's Moon phase.
+- **The app said it was 0.7.2** (About, Updates, crash and connection reports, and the version the updater compares): `Version.kt` hadn't been changed with `versionName`. Found on 3 Dec while preparing the release candidate. Now 0.7.3. Without this, once 0.7.3 was published the updater would have kept offering 0.7.3 to a phone already on it (the Release workflow would also have stopped on the mismatch).
+
+### Tests added
+- **`SkyPositionsTest`:** the Sun's and Moon's positions, bright limb, parallactic angle and illumination against `sky_reference.json` (2,520 moments, 6 test places plus East Tāmaki, both solstices, both equinoxes and 30 Nov; PyEphem 4.2.1, every value cross-checked with Astropy 8.0.3). The file is identical in the desktop and Galaxy Watch repositories (SHA-256 checked).
+- **`SkyProjectionTest`:**
+  - 2,553 expected placements and 1,137 Moon turns from the reference;
+  - rising on the right in the south and on the left in the north;
+  - the seasons; polar day and night;
+  - no jump at the wrap or near the zenith;
+  - playback at the right instant;
+  - wind on screen; daylight from the Sun's altitude;
+  - Shane's 30 Nov screenshot moment.
+- **`MoonLitSideTest`:** the lit side measured from the pixels of the real Moon picture, in both hemispheres, with the Sun up and down.
+- **`SkyMomentsTest`:** pictures of 50 fixed moments for the before/after review.
+- **Replaced:** the old tests that expected the fixed arc (`arcGoesFromBottomLeftThroughTheTopToBottomRight`, `sunProgress`, `sunAndMoonFollowTheirArcs`). They checked the behaviour that was wrong.
+- **`VersionTest`:** the version the app shows and compares is the version Android installs; the credit is spelled exactly.
+- **`LocationCleanupTest`** (stability investigation, 2 Dec): every location request the app makes is closed again, both when no position comes (after the 20 s limit) and straight away when the work is cancelled, on Android 10 and Android 14.
+
+### Release candidate and rollback (3 Dec 2026)
+- **`scripts/sign-candidate.sh`:** signs a branch build with Shane's release key on his own computer, the same way as the Release workflow (the test key hands over to his key, same capabilities), so a release candidate can be tried on his phone without merging into main and without changing the `release` environment. It stops if the input isn't the expected build or the result isn't signed with his certificate and the expected history. See docs/SIGNING.md.
+- **`scripts/sign-0.7.3-rc.sh`:** one command for Shane: signs the 0.7.2.1 rollback first and then 0.7.3, asking for the key's password once, and names the results `READY-TO-INSTALL_…0.7.3.apk` and `ROLLBACK-ONLY-IF-NEEDED_…0.7.2.1.apk`. The unsigned builds are named `NOT-INSTALLABLE_needs-signing_…`. Step-by-step guide: docs/HOW_TO_UPDATE_0.7.3.md.
+- **Rollback build workflow** (`.github/workflows/rollback.yml`): signs the 0.7.2.1 rollback on GitHub, with the same protections and signing as the Release workflow (by hand, main only, the `release` environment with Shane's approval). It puts the result in a private draft release that is never published, so no signing by hand is needed. The Release workflow is unchanged. Tested beforehand with a throwaway key (branch `repro/rollback-workflow`, not for merging).
+- **Rollback: 0.7.2.1** (branch `claude/android-0.7.2.1-rollback`, not for merging): the 0.7.2 app with versionCode 16, so it installs over 0.7.3 as an update and keeps settings, places and widgets.
+- **Rehearsed** with a throwaway key on Android 10, 12, 14 and 15 emulators (branch `repro/upgrade-rehearsal`, not for merging): 0.7.2 → 0.7.3 → 0.7.2.1 → a later build. Each installed as an update; settings and places byte for byte the same; the widget stayed and opened the app (not on Android 10, where the test can't place a widget); the original 0.7.2 and a test-key-only build were refused.
+
+### Stability investigation (2 Dec 2026)
+The stability audit for this branch first failed. Each finding was compared with the same audit run on 0.7.2 (main):
+- **"1 location request left open after the background check" (tablet emulator):** most likely a timing problem in the audit, not a leak.
+  - The audit's location log shows every request closing at its 20 s limit (fused or network first, then GPS when no recent fix: up to about 45 s in all).
+  - The audit had checked only 50 s after starting the check, on a slow emulator.
+  - The audit now waits for the requests to close, fails only if one is still open after 120 s, and prints the registrations.
+  - The new test above pins down the app's side.
+  - The location code is unchanged since 0.7.2.
+- **Android 15 walkthrough (temperature switch not found):** the emulator's Pixel Launcher was "not responding" from the start, so nothing on screen could be read. On the re-run the walkthrough passed, including the temperature notification.
+- **One ANR on 0.7.2 (main), Android 12, random use (an existing issue, not caused by 0.7.3):** the comparison run on main caught one "isn't responding". Android's trace shows the main thread waiting for the emulator's software graphics to finish drawing a frame ("Input dispatching timed out, no focused window"), while the emulator logged graphics-buffer errors.
+  - Not reproduced since: 4 more Android 12 runs on 0.7.2 and 4 on 0.7.3 (walkthrough plus 5 rounds of random use each), plus the full audits on this branch. All had no crash and no ANR.
+  - Still open: the cause isn't proven, and it may also happen on a real, heavily loaded phone. It needs watching on Shane's phone.
+- **"The emulator stopped responding" (Nexus 5, Android 15, Android 12):** inconclusive runs where the emulator itself stopped answering. The same thing happens on 0.7.2 (main) in the same audit. Apart from the one ANR above, no crash or "isn't responding" of the app was recorded. The small-phone (Nexus 5) emulator stopped responding in most runs on both versions, so random use on a small screen is the least-covered case.
+
 ## 0.7.2 – 2026-11-27 (released)
 
 Shane tested the 0.7.2 release candidate on his phone ("everything is working great") and approved it for the stable release. The app is exactly the tested release candidate (commit 562c992); only the signing, the release workflow and the documents changed after it.
@@ -412,3 +465,6 @@ Requested by Shane: "okay start the android version". He chose:
 - Built by GitHub Actions on every push. The tests run first, then the APK is built.
 - Test builds are signed with a test key kept in the repo, so each new test build installs over the last. A private release key replaces it before any public release.
 - The tests use the same forecast samples as the desktop app's test server.
+- **Android 14 memory check (3 Dec, rerun of the audit on d936a8e):** "memory still growing" (one reading 31 MB higher at the last check point; 188 MB, within the 0.7.2 range of up to 187 MB).
+  - Memory soak on Android 14, twice each on 0.7.2 and 0.7.3 (48 rounds of tab changes, memory read every 6 rounds; branches `repro/mem-api34-*`, not for merging): **no leak in either version.** Memory levels off from round 18, readings swing 20-40 MB with garbage collection, and after a memory trim it returns to the start level (0.7.3: 131 to 133 MB, 166 to 167 MB).
+  - The audit's memory check now measures memory still held after a trim at each check point, and fails on more than 15 MB growth in the last 6 rounds or 20 MB from round 6 to 18 (before: 25 MB on a single reading). A real leak survives the trim, so this is stricter, not looser.

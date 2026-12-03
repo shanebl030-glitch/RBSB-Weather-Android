@@ -15,6 +15,12 @@ const val QNOW = 1795308960.0
 
 class FakeQuakeServer : BytesClient {
     val mode = mutableMapOf("usgs" to "ok", "geonet" to "ok")
+    /**
+     * True: the fixture quakes are moved in time so they are as old now as they are at QNOW, for
+     * tests that go through the real clock (the store keeps one week). The fixtures date from
+     * 19-22 Nov 2026, so from 29 Nov 2026 such a test saw every quake as too old to keep.
+     */
+    var recent = false
     val usgsPaths = mutableListOf<String>(); val geonetAccepts = mutableListOf<String>()
     override fun get(url: String, headers: Map<String, String>, limit: Int): ByteArray {
         val src = if ("geonet" in url) "geonet" else "usgs"
@@ -23,8 +29,19 @@ class FakeQuakeServer : BytesClient {
             "http500" -> throw WeatherException("HTTP 500", status = 500)
             "garbage" -> "<html>nope".toByteArray()
             "empty" -> """{"type": "FeatureCollection", "features": []}""".toByteArray()
-            else -> resource(if (src == "usgs") "quakes_usgs.json" else "quakes_geonet.json").toByteArray()
+            else -> resource(if (src == "usgs") "quakes_usgs.json" else "quakes_geonet.json").let { if (recent) redated(it, src) else it }.toByteArray()
         }
+    }
+
+    private fun redated(text: String, src: String): String {
+        val shift = System.currentTimeMillis() - (QNOW * 1000).toLong()
+        val o = JSONObject(text); val f = o.getJSONArray("features")
+        for (i in 0 until f.length()) {
+            val p = f.getJSONObject(i).optJSONObject("properties") ?: continue
+            if (src == "usgs") { if (!p.isNull("time")) p.put("time", p.getLong("time") + shift) }
+            else p.optString("time").takeIf { it.isNotEmpty() }?.let { p.put("time", java.time.Instant.parse(it).plusMillis(shift).toString()) }
+        }
+        return o.toString()
     }
     fun client() = QuakeClient(this, "http://fake/usgs/{feed}", "http://fake/geonet")
 }

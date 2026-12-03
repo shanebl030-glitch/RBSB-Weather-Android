@@ -454,3 +454,218 @@ Nothing is to be merged, tagged or published until he approves.
 **Signing, without a reinstall:** APK key rotation. The release is signed with Shane's key plus a hand-over signed by the old test key, so it updates 0.6.2 and 0.7.x in place and keeps the data. After it, test-key updates are refused. Tested on emulators with a throwaway key; the first try showed Android refuses the hand-over unless the old key keeps the "permission" capability. The key is made by Shane on his own computer (docs/SIGNING.md), and given to the Release workflow only as encrypted secrets of a `release` environment that needs his approval for each run.
 
 Created By Shane BlackbuRn
+
+## 30 Nov – 2 Dec 2026: the Sun and Moon (0.7.3)
+
+**Shane (30 Nov):** sent screenshots of the app and the widget (East Tāmaki, 07:41). The Sun was lower-left and the Moon's lit side faced upper-right, which looked inconsistent, and both rose on the left. Looking north from the Southern Hemisphere they should rise on the right. He asked for an investigation across Desktop, Android, the widget and the Galaxy Watch before any change: root cause, platforms, proposal, files, testing plan, performance, and how it fits the Watch's Stage 3.
+
+**Found:**
+- **Root cause:** the Sun and Moon were placed on a fixed arc by time between rise and set, always rising bottom-left, never from their real direction. Every platform shares the design: the desktop's `scene.py`, ported to Android, the widget, and copied to the Watch.
+- **The Moon's lit side was in fact right** for the real sky; the Sun was in the wrong place (really low in the ESE, on the right).
+- **Accuracy of the astronomy:** within 0.03 degrees of PyEphem, except the Moon's missing parallax (up to 1 degree).
+- **Cloud drift** also assumed east was on the right.
+
+**Shane (2 Dec):** approved:
+- the Moon as it genuinely appears (true sky);
+- the whole horizon;
+- order: Android and widget, then Watch, then Desktop;
+- versions: Android 0.7.3, Desktop 2.5.2, Watch 0.1.0-dev;
+- the Watch's phone link continuing in parallel;
+- the corrected sky in the private Watch beta.
+
+He also asked for:
+- the NASA Moon and approved look kept;
+- wind and rain direction corrected;
+- playback checked for the right date and time;
+- no jumps at projection boundaries, and performance and battery kept;
+- common reference tests on every platform and all six places, with seasonal and polar cases;
+- the reference library, its version and the measured accuracy documented;
+- before-and-after screenshots and recordings;
+- all features and settings kept;
+- separate branches, and no merge, release or production key without his approval.
+
+**Done so far (branch `claude/android-astro-sky-0.7.3`):**
+- the real positions (`SkyPositions.kt`) and the projection (`SkyProjection.kt`);
+- the shared reference and spec (`docs/SKY_PROJECTION.md`, `sky_reference.json`, `scripts/astro/`);
+- the scene changes and the tests;
+- version 0.7.3 (build 15).
+
+**Before pictures:** branch `claude/astro-before-pictures` adds only the picture test to main, for comparison. It is not for merging.
+
+**Wrap fix (2 Dec):** the first round sky pictures showed a faint copy of the Sun's glow at the far edge for an Auckland sunrise well clear of the seam, because the copy was tested against the glow's width, not the disc's. Now the copy is only drawn while the disc overlaps the seam and fades in with the overlap. New test: `noCopyAtTheFarSideWhileTheDiscIsClearOfTheSeam`. `docs/SKY_PROJECTION.md` updated.
+
+**Stability investigation (2 Dec):** the stability audit for 88f4ddd failed. Findings:
+- the tablet emulator reported one location request still open 50 s after the background check started;
+- on Android 15 the walkthrough couldn't read the screen at all (Pixel Launcher "isn't responding" from the start), so it also didn't find the temperature switch;
+- two emulators stopped responding to adb, as in earlier runs.
+
+To tell a real leak from a slow check: the background check can hold a request for up to about 45 s (20 s fused or network, then up to 20 s GPS). The audit now waits for every request to close and fails only if one is still open 120 s after the check started. It also prints the app's location registrations and log lines, so a leak can be traced. Same run on 0.7.2 (main) for comparison.
+
+**Recordings:** the widget check now also keeps its two screen recordings of the forecast playback (0.6.2 and the new build) on the widget-shots branches, for Shane's visual review.
+
+**Stability comparison (2 Dec):** the new audit was run on this branch (db162b9) and on 0.7.2 + the test fix (2a8097f); the old audit was also run on 0.7.2 (b142412).
+- **This branch, wherever the emulator stayed up (Android 10, 12, 14, tablet):** every check passed. That includes no crash or ANR, memory levelling off, and every location request closed (the log shows each closing at its 20 s limit).
+- **Emulators stopping responding:** Nexus 5 and Android 15 here; Android 12 and Nexus 5 on 0.7.2. The same environment problem appears on 0.7.2 with the same audit.
+- **Added `LocationCleanupTest`,** so a real request leak would fail the unit tests.
+
+**Stability investigation, conclusion (2 Dec):**
+- **Location finding:** an audit timing problem, not a leak. Requests close at their 20 s limit; `LocationCleanupTest` passes on Android 10 and 14; the full audit on d936a8e passed on Android 10, 12, 15 and the tablet.
+- **Android 15 finding:** a frozen emulator launcher; it passed on the re-runs.
+- **New, existing in 0.7.2:** one ANR on Android 12 (main thread waiting for the emulator's software graphics). It didn't reproduce in 8 repeat runs (4 on 0.7.2, 4 on 0.7.3; branches `repro/anr-api31-*`, not for merging) or in the full audits. Left open and reported to Shane, to watch on his phone.
+- **Nexus 5 emulator:** stopped responding in most runs on both versions. Random use on a small screen is under-tested.
+
+Created By Shane BlackbuRn
+
+
+### 3 Dec 2026: Android 14 memory check
+
+Shane put the Galaxy Watch on hold (2 Dec, 20:24) and asked to focus on releasing Desktop 2.5.2 and
+Android 0.7.3, including the outstanding stability checks. The Android 14 audit job on d936a8e had
+hit its 170-minute limit; rerun, it failed one check: "memory still growing" (+31 MB at the last of
+three check points, 188 MB). Not dismissed: every earlier audit's memory readings were compared
+(0.7.2 main also reached 187 MB at one point and then dropped), and a memory soak was run on Android
+14, twice each for 0.7.2 and 0.7.3 (48 rounds of tab changes, read every 6 rounds, then a memory
+trim). Result: no leak in either version; memory levels off and returns to its start level after
+the trim. The audit's memory check now reads the memory still held after a trim at each check point
+(stricter thresholds: 15 MB / 20 MB). CI rerun on this change.
+
+Created By Shane BlackbuRn
+
+### 3 Dec 2026, 06:36: Option A, release candidate and rollback
+
+Shane chose Option A (0.7.3 installed over 0.7.2 as a normal update: settings, saved places and
+widgets kept, same package name, same production signing identity and lineage, no uninstall, all
+stability checks passed first). Before proceeding he asked: can a production-signed release
+candidate be built from the development branch without merging into main; and a safe rollback that
+keeps his settings and saved places. Production signing needs his review and explicit approval.
+Desktop: he is testing the supplied 2.5.2 .deb before approving PR #17. Watch stays on hold.
+
+While checking versions for this, found that `Version.kt` on this branch still said 0.7.2 (shown in
+About and compared by the updater). Fixed to 0.7.3, with `VersionTest` so it can't drift again.
+
+Created By Shane BlackbuRn
+
+### 3 Dec 2026: answers on the release candidate and rollback
+
+**Signed RC from the branch without merging?** Yes. The Release workflow can't do it without changing
+the `release` environment (main only, Shane's approval), which stays unchanged. Instead Shane signs
+the CI build on his own PC with `scripts/sign-candidate.sh`, which repeats the workflow's signing and
+checks the result. Dry run with a throwaway key: the same certificate history and capabilities as
+the published 0.7.2.
+
+**Rollback:** 0.7.2.1 (0.7.2 code, versionCode 16), signed the same way, installed as an update.
+
+**Rehearsal** (throwaway key, Android 10/12/14/15): passed. The first run's FAIL lines were the
+rehearsal script's own mistakes (it read Android's widget list wrongly; the second place's search
+didn't match; Android 10 can't place a widget by automation); fixed and rerun.
+
+**Stability audit on 656a05a:** Android 10, Android 12, the 5" phone and the tablet passed (the tablet's
+single raw memory reading jumped 47 MB at the end while memory held after a trim grew 1 MB: the
+new check working as intended). Android 14 and 15 were inconclusive (the emulator stopped responding:
+system UI crash and launcher ANR on 14; no app crash or ANR recorded); rerun.
+
+Rollback branch: unit tests failed on the slow-earthquake test's aged fixture (fixed on 0.7.3 in
+1c14a44); cherry-picked; 227/227 pass.
+
+Created By Shane BlackbuRn
+
+### 3 Dec 2026, 08:29-08:32: "package conflicts" and a simpler process
+
+Shane tried installing the test-signed 0.7.3 APK from the review files and got "App not installed
+as package conflicts with an existing package". This was expected: that file isn't signed with his
+key, so Android refused it and changed nothing (0.7.2 and his data untouched). He asked that any APK
+meant for installation be clearly marked ready to install, for a straightforward update process
+(nothing like the Galaxy Watch install), and simple Linux Mint signing steps including the
+rollback, without weakening signing security or the release workflow.
+
+Done: `scripts/sign-0.7.3-rc.sh` (one command, one password, rollback signed first, outputs named
+READY-TO-INSTALL_ / ROLLBACK-ONLY-IF-NEEDED_), unsigned inputs renamed NOT-INSTALLABLE_needs-signing_,
+and docs/HOW_TO_UPDATE_0.7.3.md. Tested with a throwaway key: success, wrong password, wrong key,
+files already present, key in another place; nothing is written on any failure. The release
+workflow and the `release` environment are unchanged. The kit is sent only once the Android 14 and
+15 stability reruns pass.
+
+Created By Shane BlackbuRn
+
+### 3 Dec 2026, 08:39 to 10:00: all stability checks passed; final files
+
+Shane asked for every file separately (no ZIP), clearly labelled, with SHA-256 checksums,
+step-by-step instructions and a final consolidated test report. All remaining stability tests had to
+be complete first. No merges or public releases until he has tested 0.7.3 on his phone and approved.
+
+**Stability audit on 656a05a (run 46934084777):**
+- Attempt 1: Android 10, Android 12, the 5" phone and the tablet passed.
+- Attempt 2: Android 14 and 15 passed (memory held after a trim: +2/+2 MB and +2/+4 MB).
+- The whole run succeeded.
+
+**Rollback build audit (run 46939608115):**
+- Passed on Android 10 and 14 and the tablet.
+- Android 12: one "isn't responding" on 0.7.2's code. It was "no focused window", with the main
+  thread idle and the emulator overloaded: the same kind as the one seen on main on 2 Dec. It has
+  never been seen on 0.7.3. Recorded as open in the report.
+- The 5" phone was inconclusive.
+
+**Final report:** docs/AUDIT_REPORT_0.7.3.md (sent as TEST-REPORT_0.7.3.md). Release notes:
+docs/RELEASE_NOTES_0.7.3.md. The guide lists all eight files and adds a checksum step. End-to-end
+dry run of the exact files with a throwaway key: passed.
+
+Created By Shane BlackbuRn
+
+### 3 Dec 2026, 10:49 to 11:25: Windows signing (stopped by Shane)
+
+Shane asked for a Windows PowerShell 5.1 version of the signing scripts (at work, no Linux), then
+cancelled: he'll sign at home on Linux Mint with the kit sent at about 10:00, which is unchanged.
+
+**Where it stopped (branch `repro/windows-signing`, not for merging; nothing delivered):**
+- The first test on a real Windows PowerShell 5.1 machine found that newer apksigner (Android build
+  tools 37) prints "V3.0 Signer: certificate ..." instead of "Signer #1 certificate ...", so the
+  Windows script rejected the genuine input.
+- After the fix, the second test failed on a strict-mode error in the script itself.
+- Nothing was signed in either test, and the Windows scripts were never sent.
+- The Linux kit is unaffected: Linux Mint's apksigner (31.0.2) prints the older form, and the kit
+  was tested end to end with it.
+- **Follow-up:** make `sign-candidate.sh` accept both forms, for newer apksigner versions. It was
+  written and tested, then not committed, so the repository matches the kit Shane has.
+
+Created By Shane BlackbuRn
+
+### 3 Dec 2026, 17:21: Option 2: merge, then the Release workflow
+
+Shane chose to have GitHub sign the release (no signing by hand), approved merging PR #12 into
+main, and asked for these, with Desktop and the Galaxy Watch unchanged:
+- all final CI checks passed before the merge;
+- the same production signing identity and lineage;
+- 0.7.3 installs over 0.7.2, keeping settings, saved places and widgets;
+- a properly signed rollback available before he installs;
+- the release kept as a private draft until he has tested it on his phone and approved publication;
+- step-by-step guidance through the Release workflow.
+
+**For the rollback without signing by hand:** a new "Rollback build" workflow, with the same
+protections as Release (by hand, main only, the `release` environment with his approval). It
+builds 0.7.2.1 from the fixed commit 1b619f4, checks that the app code is v0.7.2's apart from the
+version, runs the tests (227/227), signs exactly as Release does, and makes a private draft
+`v0.7.2.1-rollback` that is never published. Dry run with a throwaway key (branch
+`repro/rollback-workflow`): passed. `release.yml` is unchanged. This commit runs full CI before the
+merge.
+
+Created By Shane BlackbuRn
+
+### 3-4 Dec 2026: the final checks and the merge
+
+**The final PR commit 8167078** (same app code as 656a05a):
+- Passed: build and 246/246 tests, lint, emulator walk-through, widget check, and stability on
+  Android 10, 12, 14 and the tablet.
+- Android 15 failed once because of the test setup: Android's quick-settings panel stayed over the
+  app. It passed on rerun.
+- **The 5" phone (Nexus 5) was inconclusive five times:** the emulator process vanished in
+  random-use round 3, with no app fault recorded.
+
+**Shane chose option 1** (wait and retry), which failed again. A side-by-side check, with no app
+change, found that the released 0.7.2 hits the same emulator fault (1 of 2 runs), while 0.7.3
+passed 2 of 2. The runner's memory was ample.
+
+**4 Dec, 07:17:** Shane approved proceeding on that evidence. He asked that the official job not
+be recorded as passed, and for no more screenshots, videos or unnecessary repeat tests.
+Documented in docs/AUDIT_REPORT_0.7.3.md, section 2a, and TEST_REPORT.md. PR #12 merged next.
+
+Created By Shane BlackbuRn
