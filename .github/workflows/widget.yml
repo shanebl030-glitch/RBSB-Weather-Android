@@ -53,7 +53,7 @@ jobs:
       - name: Publish the frames to the widget-shots-API branch
         if: always()
         run: |
-          mkdir -p shots && cp widget-out/*.png shots/ 2>/dev/null; for d in widget-out/*-frames; do [ -d "$d" ] && mkdir -p "shots/$(basename $d)" && ls "$d" | head -80 | while read f; do cp "$d/$f" "shots/$(basename $d)/"; done; done
+          mkdir -p shots && cp widget-out/*.png shots/ 2>/dev/null; cp widget-out/*.mp4 shots/ 2>/dev/null; for d in widget-out/*-frames; do [ -d "$d" ] && mkdir -p "shots/$(basename $d)" && ls "$d" | head -80 | while read f; do cp "$d/$f" "shots/$(basename $d)/"; done; done
           cd shots && [ -n "$(ls)" ] || exit 0
           git init -q -b widget-shots-api${{ matrix.api }} && git add -A
           git -c user.name="RBSB-Weather CI" -c user.email="ci@users.noreply.github.com" commit -q -m "Widget check: ${GITHUB_SHA}"

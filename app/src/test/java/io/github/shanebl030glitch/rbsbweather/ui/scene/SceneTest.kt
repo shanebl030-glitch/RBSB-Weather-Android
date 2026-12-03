@@ -10,7 +10,6 @@ import io.github.shanebl030glitch.rbsbweather.ui.resource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
@@ -44,36 +43,32 @@ class SceneTest {
         assertEquals(0.5, io.github.shanebl030glitch.rbsbweather.data.Moon.ageFraction(java.time.Instant.parse("2024-01-25T17:54:00Z")), 0.03)
     }
 
-    @Test fun dayNightTwilight() {
-        val nowMs = nzMs("2026-11-15T13:00")
-        assertEquals(1.0, conditionsFromForecast(sceneFc(now = "2026-11-15T13:00"), nowMs).daylight, 0.0)
-        val night = conditionsFromForecast(sceneFc(now = "2026-11-15T23:30"), nowMs)
+    @Test fun dayNightTwilightFollowTheRealSun() {
+        // daylight comes from the Sun's real altitude at the instant shown (SkyProjectionTest has the
+        // detail); the forecast's own clock no longer moves the Sun
+        assertEquals(1.0, conditionsFromForecast(sceneFc(now = "2026-11-15T13:00"), nzMs("2026-11-15T13:00")).daylight, 0.0)
+        val night = conditionsFromForecast(sceneFc(now = "2026-11-15T23:30"), nzMs("2026-11-15T23:30"))
         assertEquals(0.0, night.daylight, 0.0); assertEquals(0.0, night.twilight, 0.0)
-        val dusk = conditionsFromForecast(sceneFc(now = "2026-11-15T20:10"), nowMs)
-        assertEquals(1.0, dusk.twilight, 0.01); assertEquals(0.5, dusk.daylight, 0.01)
-        val dawn = conditionsFromForecast(sceneFc(now = "2026-11-15T05:50"), nowMs)
-        assertTrue(dawn.twilight > 0.6); assertTrue(dawn.daylight < 0.5)
+        val dusk = conditionsFromForecast(sceneFc(now = "2026-11-15T20:09"), nzMs("2026-11-15T20:09"))
+        assertTrue(dusk.twilight > 0.9); assertEquals(0.5, dusk.daylight, 0.05)
+        val dawn = conditionsFromForecast(sceneFc(now = "2026-11-15T05:50"), nzMs("2026-11-15T05:50"))
+        assertTrue(dawn.twilight > 0.5); assertTrue(dawn.daylight < 0.5)        // the Sun 3.3 degrees down (PyEphem): twilight 0.59
+        // the same instant gives the same sky whatever the forecast's observation time says
+        assertEquals(conditionsFromForecast(sceneFc(now = "2026-11-15T03:00"), nzMs("2026-11-15T13:00")).daylight, 1.0, 0.0)
     }
 
-    @Test fun sunProgress() {
-        assertEquals(0.0, conditionsFromForecast(sceneFc(now = "2026-11-15T06:00")).sunProgress, 1e-9)
-        assertEquals(0.5, conditionsFromForecast(sceneFc(now = "2026-11-15T13:05")).sunProgress, 0.01)
-    }
-
-    @Test fun clockAdvancesSinceDownload() {
+    @Test fun placeClockAdvancesSinceDownload() {
+        // the forecast's own clock (which hour's weather is shown) still moves on since download
         val fc = sceneFc(now = "2026-11-15T19:00", fetchedAt = 1_000_000L)
-        assertEquals(0.0, conditionsFromForecast(fc, 1_000_000L + 3 * 3_600_000L).daylight, 0.0)    // 22:00 → night
-        assertEquals(1.0, conditionsFromForecast(fc, 1_000_000L).daylight, 0.0)
-    }
-
-    @Test fun fallbackWithoutSunTimesUsesIsDay() {
-        assertEquals(0.0, conditionsFromForecast(sceneFc(isDay = false).copy(daily = emptyList())).daylight, 0.0)
-        assertEquals(1.0, conditionsFromForecast(sceneFc(isDay = true, now = "garbage")).daylight, 0.0)
+        assertEquals(LocalDateTime.parse("2026-11-15T22:00"), localTime(fc, 1_000_000L + 3 * 3_600_000L))
+        assertEquals(LocalDateTime.parse("2026-11-15T19:00"), localTime(fc, 1_000_000L))
     }
 
     @Test fun windDirectionAndHemisphere() {
-        assertTrue(conditionsFromForecast(sceneFc(windDir = 270.0)).windEast > 0)        // from the west → right
-        assertTrue(conditionsFromForecast(sceneFc(windDir = 90.0)).windEast < 0)         // from the east → left
+        // looking north (Auckland): from the west → right, from the east → left (the other way
+        // round looking south: SkyProjectionTest)
+        assertTrue(conditionsFromForecast(sceneFc(windDir = 270.0)).windEast > 0)
+        assertTrue(conditionsFromForecast(sceneFc(windDir = 90.0)).windEast < 0)
         assertTrue(conditionsFromForecast(sceneFc(lat = -36.8)).southern)
         assertFalse(conditionsFromForecast(sceneFc(lat = 51.5)).southern)
         assertEquals(1.0, windDrift(270.0), 1e-9)
@@ -175,24 +170,16 @@ class SceneTest {
         assertTrue(night.first.blue + night.first.green < day.first.blue + day.first.green)
     }
 
-    @Test fun arcGoesFromBottomLeftThroughTheTopToBottomRight() {
-        val rise = arcPoint(0.0, 0f, 0f, 400f, 200f, 20f)!!
-        val top = arcPoint(0.5, 0f, 0f, 400f, 200f, 20f)!!
-        val set = arcPoint(1.0, 0f, 0f, 400f, 200f, 20f)!!
-        assertTrue(rise.second > 200f && set.second > 200f)              // hidden below the horizon
-        assertTrue(top.second < 60f && rise.first < top.first && top.first < set.first)
-        assertNull(arcPoint(1.2, 0f, 0f, 400f, 200f, 20f)); assertNull(arcPoint(null, 0f, 0f, 400f, 200f, 20f))
-    }
-
-    @Test fun moonIsPlacedForThePlaceAndTime() {
-        // 21:00 NZDT on 15 Nov 2026 the Moon is up in Auckland; at 08:00 the next morning it isn't
-        val evening = conditionsFromForecast(sceneFc(now = "2026-11-15T21:00"), nzMs("2026-11-15T21:00"))
-        assertTrue(evening.moonUp)
-        val p = evening.moonProgressAt(nzMs("2026-11-15T21:00"))!!
-        assertTrue("$p", p in 0.0..1.0)
-        assertNotNull(evening.moonPhaseAngle)
-        val morning = conditionsFromForecast(sceneFc(now = "2026-11-16T08:00"), nzMs("2026-11-16T08:00"))
-        assertFalse(morning.moonUp)
+    @Test fun moonIsWorkedOutForThePlaceAndTime() {
+        // 21:00 NZDT on 15 Nov 2026 the Moon is up in Auckland (46 degrees, west); at 08:00 the next
+        // morning it isn't (PyEphem: 46.4 and -27.8 degrees)
+        val evening = SceneEngine(clock = { nzMs("2026-11-15T21:00") })
+        evening.setConditions(conditionsFromForecast(sceneFc(now = "2026-11-15T21:00"), nzMs("2026-11-15T21:00")))
+        assertTrue(evening.sky().moon.up); assertEquals(46.4, evening.sky().moon.altitude, 0.2)
+        assertNotNull(evening.cond.moonPhaseAngle)
+        val morning = SceneEngine(clock = { nzMs("2026-11-16T08:00") })
+        morning.setConditions(conditionsFromForecast(sceneFc(now = "2026-11-16T08:00"), nzMs("2026-11-16T08:00")))
+        assertFalse(morning.sky().moon.up)
     }
 
     @Test fun playbackUsesThatHoursWeather() {

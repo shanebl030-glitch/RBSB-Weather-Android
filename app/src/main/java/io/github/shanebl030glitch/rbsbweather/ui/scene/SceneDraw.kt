@@ -39,8 +39,12 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** What the last frame drew (for tests): the Sun and Moon centres and their arc progress. */
-data class Drawn(var sun: Triple<Float, Float, Double>? = null, var moon: Triple<Float, Float, Double>? = null)
+/**
+ * What the last frame drew (for tests): the Sun and Moon centres with their altitudes, and the
+ * Moon's lit side on screen (degrees counter-clockwise from up).
+ */
+data class Drawn(var sun: Triple<Float, Float, Double>? = null, var moon: Triple<Float, Float, Double>? = null,
+                 var moonLitAngle: Double? = null)
 
 private fun Color.a(alpha: Int) = copy(alpha = (alpha / 255f).coerceIn(0f, 1f))
 
@@ -153,7 +157,7 @@ fun DrawScope.drawScene(e: SceneEngine, rounded: Float = 0f, scrim: Boolean = tr
                 drawCircle(Color(255, 255, 240).a((220 * max(0.0, a)).toInt()), (s.size * 0.6).toFloat(), Offset(s.x.toFloat(), s.y.toFloat()))
             }
         }
-        drawn?.sun = null; drawn?.moon = null
+        drawn?.sun = null; drawn?.moon = null; drawn?.moonLitAngle = null
         if (amount < 0.97) {
             val veil = if (amount > 0.4) 1 - max(0.0, amount - 0.4) / 0.6 else 1.0
             if (c.daylight > 0.05) drawSun(e, veil * min(1.0, c.daylight * 1.5), drawn)
@@ -230,34 +234,39 @@ private fun DrawScope.drawWeather(e: SceneEngine, wx: Weather, opacity: Double) 
 
 private fun DrawScope.drawSun(e: SceneEngine, alpha: Double, drawn: Drawn?) {
     if (alpha <= 0.01) return
-    val c = e.cond
     val w = size.width; val h = size.height
     val rad = min(w, h) * 0.11f
-    val prog = c.sunProgressAt(e.clock())
-    val pt = arcPoint(prog, 0f, 0f, w, h, rad) ?: return
-    val (cx, cy) = pt
-    drawn?.sun = Triple(cx, cy, prog)
-    val warm = max(c.twilight, 1 - sin(PI * prog) * 1.6)
+    val sky = e.sky()
+    if (!sky.sun.up) return                                      // below the horizon
+    val (x, y) = SkyProjection.place(e.round, sky.sun.azimuth, sky.sun.altitude, sky.lat, w, h, rad)
+    val cy = y.toFloat()
+    drawn?.sun = Triple(x.toFloat(), cy, sky.sun.altitude)
+    val warm = SkyProjection.warmth(sky.sun.altitude)
     val core = mix(Color(255, 248, 215), Color(255, 190, 110), warm.coerceIn(0.0, 1.0))
-    val a = alpha.toFloat().coerceIn(0f, 1f)
-    val ctr = Offset(cx, cy)
-    drawCircle(safeRadial(0f to core.a(150), 0.35f to core.a(55), 1f to core.a(0), center = ctr, radius = rad * 4.2f), rad * 4.2f, ctr, alpha = a)
-    translate(cx, cy) {
-        rotate((e.t * 6).toFloat() % 360f, Offset.Zero) {
-            val ray = core.a(40)
-            for (i in 0 until 12) {
-                rotate(30f * (i + 1), Offset.Zero) {
-                    val p = Path().apply {
-                        moveTo(-rad * 0.18f, 0f)
-                        lineTo(0f, -rad * (2.4f + 0.25f * sin(e.t * 2 + i).toFloat()))
-                        lineTo(rad * 0.18f, 0f); close()
+    val a0 = alpha.toFloat().coerceIn(0f, 1f)
+    // at the point behind the viewer the Sun is drawn at both ends of the panorama, so it slides across
+    for ((cxD, weight) in SkyProjection.copies(e.round, sky.sun.azimuth, sky.lat, x, y, w, h, rad)) {
+        val cx = cxD.toFloat()
+        val a = a0 * weight
+        val ctr = Offset(cx, cy)
+        drawCircle(safeRadial(0f to core.a(150), 0.35f to core.a(55), 1f to core.a(0), center = ctr, radius = rad * 4.2f), rad * 4.2f, ctr, alpha = a)
+        translate(cx, cy) {
+            rotate((e.t * 6).toFloat() % 360f, Offset.Zero) {
+                val ray = core.a(40)
+                for (i in 0 until 12) {
+                    rotate(30f * (i + 1), Offset.Zero) {
+                        val p = Path().apply {
+                            moveTo(-rad * 0.18f, 0f)
+                            lineTo(0f, -rad * (2.4f + 0.25f * sin(e.t * 2 + i).toFloat()))
+                            lineTo(rad * 0.18f, 0f); close()
+                        }
+                        drawPath(p, ray, alpha = a)
                     }
-                    drawPath(p, ray, alpha = a)
                 }
             }
         }
+        drawCircle(safeRadial(listOf(Color(255, 255, 245), core), Offset(cx - rad * 0.3f, cy - rad * 0.3f), rad * 1.3f), rad, ctr, alpha = a)
     }
-    drawCircle(safeRadial(listOf(Color(255, 255, 245), core), Offset(cx - rad * 0.3f, cy - rad * 0.3f), rad * 1.3f), rad, ctr, alpha = a)
 }
 
 fun defaultMoonImage(px: Int, c: Conditions): ImageBitmap? {
@@ -272,45 +281,56 @@ fun defaultMoonImage(px: Int, c: Conditions): ImageBitmap? {
 
 private fun DrawScope.drawMoon(e: SceneEngine, alpha: Double, drawn: Drawn?, moonImage: ((Int, Conditions) -> ImageBitmap?)?) {
     val c = e.cond
-    if (alpha <= 0.01 || !c.moonUp) return
+    val sky = e.sky()
+    if (alpha <= 0.01 || !sky.moon.up) return                   // only drawn when it's really in the sky
     val w = size.width; val h = size.height
     val rad = min(w, h) * 0.09f
-    val prog = c.moonProgressAt(e.clock())
-    val pt = arcPoint(prog, 0f, 0f, w, h, rad) ?: return
-    val (cx, cy) = pt
-    drawn?.moon = Triple(cx, cy, prog!!)
+    val place = { az: Double, alt: Double -> SkyProjection.place(e.round, az, alt, sky.lat, w, h, rad) }
+    val (x, y) = place(sky.moon.azimuth, sky.moon.altitude)
+    val cy = y.toFloat()
+    // the lit side as it really appears (bright limb - parallactic angle from the zenith), carried
+    // through the projection: docs/SKY_PROJECTION.md section 6
+    val (lit, rotation) = SkyProjection.moonTurn(sky.brightLimb, sky.parallactic, sky.moon.azimuth, sky.moon.altitude, place)
+    drawn?.moon = Triple(x.toFloat(), cy, sky.moon.altitude)
+    drawn?.moonLitAngle = lit
     val day = c.daylight.coerceIn(0.0, 1.0)
-    val a = alpha.toFloat().coerceIn(0f, 1f)
-    val ctr = Offset(cx, cy)
-    drawCircle(safeRadial(listOf(Color(220, 230, 255).a((70 * (1 - day)).toInt()), Color(220, 230, 255, 0)), ctr, rad * 3), rad * 3, ctr, alpha = a)
+    val a0 = alpha.toFloat().coerceIn(0f, 1f)
     val px = max(16, ((rad * 2 / 8).roundToInt()) * 8)
-    val img = try { moonImage?.invoke(px, c) } catch (ex: Exception) { null }
-    if (img != null) {
-        val dst = IntSize((2 * rad).roundToInt(), (2 * rad).roundToInt())
-        val off = IntOffset((cx - rad).roundToInt(), (cy - rad).roundToInt())
-        if (day < 1.0) drawImage(img, IntOffset.Zero, IntSize(img.width, img.height), off, dst, alpha = (a * (1 - day)).toFloat())
-        if (day > 0.0) drawImage(img, IntOffset.Zero, IntSize(img.width, img.height), off, dst, alpha = (a * day).toFloat(), blendMode = BlendMode.Screen)
-        return
-    }
-    // the simple drawn Moon (no textures): disc, maria, then the phase
-    val pale = Color(238, 238, 226)
-    drawCircle(pale, rad, ctr, alpha = a)
-    drawOval(Color(200, 200, 190, 120), Offset(cx - rad * 0.3f - rad * 0.28f, cy - rad * 0.2f - rad * 0.22f), Size(rad * 0.56f, rad * 0.44f), alpha = a)
-    drawOval(Color(200, 200, 190, 120), Offset(cx + rad * 0.25f - rad * 0.2f, cy + rad * 0.25f - rad * 0.16f), Size(rad * 0.4f, rad * 0.32f), alpha = a)
-    val age = c.moonAge
-    val illum = (1 - cos(age * 2 * PI)) / 2
-    if (illum < 0.985) {
-        val litRight = (age < 0.5) != c.southern
-        val disc = Rect(cx - rad, cy - rad, cx + rad, cy + rad)
-        val half = Path().apply {
-            moveTo(cx, cy - rad)
-            arcTo(disc, -90f, if (litRight) 180f else -180f, false)
-            close()
+    val shown = c.copy(moonPhaseAngle = sky.phaseAngle ?: c.moonPhaseAngle, moonLimb = sky.brightLimb, moonRotation = rotation)
+    val img = try { moonImage?.invoke(px, shown) } catch (ex: Exception) { null }
+    for ((cxD, weight) in SkyProjection.copies(e.round, sky.moon.azimuth, sky.lat, x, y, w, h, rad)) {
+        val cx = cxD.toFloat()
+        val a = a0 * weight
+        val ctr = Offset(cx, cy)
+        drawCircle(safeRadial(listOf(Color(220, 230, 255).a((70 * (1 - day)).toInt()), Color(220, 230, 255, 0)), ctr, rad * 3), rad * 3, ctr, alpha = a)
+        if (img != null) {
+            val dst = IntSize((2 * rad).roundToInt(), (2 * rad).roundToInt())
+            val off = IntOffset((cx - rad).roundToInt(), (cy - rad).roundToInt())
+            if (day < 1.0) drawImage(img, IntOffset.Zero, IntSize(img.width, img.height), off, dst, alpha = (a * (1 - day)).toFloat())
+            if (day > 0.0) drawImage(img, IntOffset.Zero, IntSize(img.width, img.height), off, dst, alpha = (a * day).toFloat(), blendMode = BlendMode.Screen)
+            continue
         }
-        val tw = rad * abs(1 - 2 * illum).toFloat()
-        val ell = Path().apply { addOval(Rect(cx - tw, cy - rad, cx + tw, cy + rad)) }
-        val lit = Path().apply { op(half, ell, if (illum >= 0.5) PathOperation.Union else PathOperation.Difference) }
-        drawCircle(mix(e.shownSkyColors().first, Color(70, 72, 80), 0.35), rad * 1.01f, ctr, alpha = a)
-        drawPath(lit, pale, alpha = a)
+        // the simple drawn Moon (no textures): disc, maria, then the phase, lit on the right and
+        // then turned so the lit side is where it really appears
+        rotate((270.0 - lit).toFloat(), ctr) {
+            val pale = Color(238, 238, 226)
+            drawCircle(pale, rad, ctr, alpha = a)
+            drawOval(Color(200, 200, 190, 120), Offset(cx - rad * 0.3f - rad * 0.28f, cy - rad * 0.2f - rad * 0.22f), Size(rad * 0.56f, rad * 0.44f), alpha = a)
+            drawOval(Color(200, 200, 190, 120), Offset(cx + rad * 0.25f - rad * 0.2f, cy + rad * 0.25f - rad * 0.16f), Size(rad * 0.4f, rad * 0.32f), alpha = a)
+            val illum = sky.phaseAngle?.let { (1 + cos(Math.toRadians(it))) / 2 } ?: ((1 - cos(c.moonAge * 2 * PI)) / 2)
+            if (illum < 0.985) {
+                val disc = Rect(cx - rad, cy - rad, cx + rad, cy + rad)
+                val half = Path().apply {
+                    moveTo(cx, cy - rad)
+                    arcTo(disc, -90f, 180f, false)
+                    close()
+                }
+                val tw = rad * abs(1 - 2 * illum).toFloat()
+                val ell = Path().apply { addOval(Rect(cx - tw, cy - rad, cx + tw, cy + rad)) }
+                val litPath = Path().apply { op(half, ell, if (illum >= 0.5) PathOperation.Union else PathOperation.Difference) }
+                drawCircle(mix(e.shownSkyColors().first, Color(70, 72, 80), 0.35), rad * 1.01f, ctr, alpha = a)
+                drawPath(litPath, pale, alpha = a)
+            }
+        }
     }
 }

@@ -45,7 +45,7 @@ class RenderTest {
             val e = SceneEngine(seed = 5)
             val (k, i) = classify(code)
             e.setSize(300, 150)
-            e.setConditions(Conditions(k, i, daylight = daylight, sunProgress = 0.4, moonProgress = 0.6))
+            e.setConditions(Conditions(k, i, daylight = daylight))
             repeat(5) { e.advance(0.2) }
             val b = render(e, 300, 150)
             assertTrue("code $code", colours(b) > 3)
@@ -53,23 +53,30 @@ class RenderTest {
     }
 
     @Test fun dayAndNightLookDifferent() {
-        val day = render(SceneEngine().apply { setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0)) })
-        val night = render(SceneEngine().apply { setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 0.0)) })
+        // still pictures: with animation the first frame after a change is the start of a cross-fade
+        // from the engine's default (daytime) sky. Before 0.7.3 this test only passed because the
+        // fixed arc put the Sun's disc over the pixel it checks in the day picture.
+        val day = render(SceneEngine().apply { animations = false; setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0)) })
+        val night = render(SceneEngine().apply { animations = false; setSize(400, 200); setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 0.0)) })
         val d = day.getPixel(200, 20); val n = night.getPixel(200, 20)
-        assertTrue((d and 0xFF) > (n and 0xFF))
+        assertTrue("day %08x night %08x".format(d, n), (d and 0xFF) > (n and 0xFF))
     }
 
-    @Test fun sunAndMoonFollowTheirArcs() {
+    @Test fun sunAndMoonDrawnWhereTheyAre() {
+        // a sky without a place: the placeholder positions (the real ones are SkyProjectionTest's)
         val drawn = Drawn()
         val e = SceneEngine(clock = { 0L })
         e.setSize(400, 200)
-        e.setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0, sunProgress = 0.5, moonUp = true, moonProgress = 0.25))
+        e.setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0, sunAltitude = 70.0, moonAltitude = 20.0))
         render(e, drawn = drawn)
-        assertNotNull(drawn.sun); assertNotNull(drawn.moon)
-        assertTrue(drawn.sun!!.second < drawn.moon!!.second)             // the Sun at its highest, the Moon lower
-        e.setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0, sunProgress = 0.5, moonUp = false))
+        assertNotNull(drawn.sun); assertNotNull(drawn.moon); assertNotNull(drawn.moonLitAngle)
+        assertTrue(drawn.sun!!.second < drawn.moon!!.second)             // the Sun higher than the Moon
+        e.setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0, moonAltitude = -5.0))
         render(e, drawn = drawn)
         assertEquals(null, drawn.moon)                                    // below the horizon: not drawn
+        e.setConditions(Conditions(Kind.CLEAR, 0.0, daylight = 1.0, sunAltitude = -2.0))
+        render(e, drawn = drawn)
+        assertEquals(null, drawn.sun)
     }
 
     @Test fun moonPictureFromTheNasaTextures() {

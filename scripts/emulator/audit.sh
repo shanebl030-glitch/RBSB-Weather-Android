@@ -120,17 +120,26 @@ settings; shot dark-settings
 adb shell cmd uimode night no; sleep 2
 
 echo "== 5. Memory over repeated use"
-start 5; home; sleep 5; m0=$(pss)
+# A single reading swings by 20-40 MB with garbage collection (the API 34 memory soak, 3 Dec 2026:
+# no growth over 48 rounds, back to the start level after a trim). So each check point also asks
+# the app to trim (Android's low-memory signal, which collects garbage) and reads the memory it
+# still holds afterwards: a real leak survives the trim.
+settled() { adb shell am send-trim-memory $PKG RUNNING_LOW >/dev/null 2>&1; sleep 12; pss; }
+start 5; home; sleep 5; m0=$(pss); s0=$(settled)
 for r in 1 2 3 4 5 6; do for t in "Moon" "Earth" "Wind" "Warnings" "Forecast"; do tap "$t" >/dev/null; sleep 3; done; done
-tap "Forecast" >/dev/null; sleep 8; m1=$(pss)
+tap "Forecast" >/dev/null; sleep 8; m1=$(pss); s1=$(settled)
 for r in 1 2 3 4 5 6; do for t in "Moon" "Earth" "Wind" "Warnings" "Forecast"; do tap "$t" >/dev/null; sleep 3; done; done
-tap "Forecast" >/dev/null; sleep 8; m2=$(pss)
+tap "Forecast" >/dev/null; sleep 8; m2=$(pss); s2=$(settled)
 for r in 1 2 3 4 5 6; do for t in "Moon" "Earth" "Wind" "Warnings" "Forecast"; do tap "$t" >/dev/null; sleep 3; done; done
-tap "Forecast" >/dev/null; sleep 8; m3=$(pss)
+tap "Forecast" >/dev/null; sleep 8; m3=$(pss); s3=$(settled)
 crashcheck "90 tab changes"
 echo "AUDIT MEMORY (PSS kB): start $m0, after 6 rounds $m1, after 12 rounds $m2, after 18 rounds $m3"
-d1=$(( (${m2:-0} - ${m1:-0}) / 1024 )); d2=$(( (${m3:-0} - ${m2:-0}) / 1024 ))
-if [ -n "$m3" ] && [ $d2 -gt 25 ]; then bad "memory still growing (round 6 to 12: $d1 MB, round 12 to 18: $d2 MB)"; else ok "memory levels off (round 6 to 12: $d1 MB, round 12 to 18: $d2 MB)"; fi
+echo "AUDIT MEMORY HELD after a trim (PSS kB): start $s0, after 6 rounds $s1, after 12 rounds $s2, after 18 rounds $s3"
+d1=$(( (${s2:-0} - ${s1:-0}) / 1024 )); d2=$(( (${s3:-0} - ${s2:-0}) / 1024 )); d3=$(( (${s3:-0} - ${s1:-0}) / 1024 ))
+# fail on growth that survives the trim: more than 15 MB in the last 6 rounds, or 20 MB from round 6 to 18
+if [ -z "$s3" ]; then bad "memory not readable"
+elif [ $d2 -gt 15 ] || [ $d3 -gt 20 ]; then bad "memory still growing after a trim (round 6 to 12: $d1 MB, round 12 to 18: $d2 MB)"
+else ok "memory levels off (held after a trim: round 6 to 12: $d1 MB, round 12 to 18: $d2 MB)"; fi
 adb shell dumpsys meminfo $PKG | grep -E "Java Heap:|Native Heap:|Graphics:|TOTAL PSS:|Views:|Activities:" | head -8
 
 echo "== 6. Frame timing (software-rendered emulator: slower than a phone)"
@@ -156,8 +165,29 @@ W=$(adb shell dumpsys power 2>/dev/null | grep -i "$PKG" | grep -i "wake" | head
 [ -z "$W" ] && ok "no wake locks held" || { echo "$W"; bad "wake lock held"; }
 adb shell dumpsys jobscheduler 2>/dev/null | grep -A4 "$PKG/androidx.work" | grep -E "Required constraints|Minimum latency|period|PERIODIC|interval" | head -4
 adb shell dumpsys alarm 2>/dev/null | grep -c "$PKG" | sed 's/^/AUDIT ALARMS for the app: /'
+adb logcat -c 2>/dev/null
+T0=$(date +%s)
 adb shell cmd jobscheduler run -f $PKG 0 >/dev/null 2>&1; sleep 25; crashcheck "background check"
-sleep 25; L=$(open_requests); [ "${L:-0}" = 0 ] && ok "the background check closed its location requests" || bad "$L location request(s) left open after the background check"
+# The background check can legitimately hold a location request for up to about 45 s (20 s for a
+# fused or network position, then up to 20 s for GPS when that is stale, on a slow emulator a
+# little more). So wait for every request to close, checking every 5 s, and only fail if one is
+# still open 120 s after the check started: that would be a real leak (it would keep GPS on).
+L=1
+while :; do
+  L=$(open_requests); [ "${L:-0}" = 0 ] && break
+  [ $(( $(date +%s) - T0 )) -ge 120 ] && break
+  sleep 5
+done
+TOOK=$(( $(date +%s) - T0 ))
+if [ "${L:-0}" = 0 ]; then
+  ok "the background check closed its location requests (all closed within ${TOOK} s of starting it)"
+else
+  bad "$L location request(s) still open ${TOOK} s after the background check started"
+fi
+echo "AUDIT LOCATION EVENTS (the app's last 12 location registrations, + opened, - closed):"
+adb shell dumpsys location 2>/dev/null | tr -d '\r' | grep "registration [0-9]*/$PKG" | tail -12 | sed 's/^ */  /'
+echo "AUDIT APP LOG during the background check:"
+adb logcat -d -s RBSB-Weather:I 2>/dev/null | grep -E "My location|Background check" | tail -8 | sed 's/^/  /'
 adb shell dumpsys location 2>/dev/null | grep "$PKG: min/max" | head -3 | sed 's/^ */AUDIT LOCATION USE (since boot): /'
 adb shell dumpsys notification --noredact 2>/dev/null | grep -A2 "pkg=$PKG" | grep -m2 "android.title" | sed 's/^/AUDIT NOTIFICATION /'
 

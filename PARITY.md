@@ -27,12 +27,12 @@ and where it stands on Android. It's updated with every version.
 
 | Desktop feature | Android | Notes |
 |---|---|---|
-| Sky colour follows local time, with dawn and dusk | ✅ 0.3 | The same colours and twilight rules. |
-| The Sun and Moon on their real arcs (rise bottom-left, highest mid-sky, set bottom-right) | ✅ 0.3 | |
+| Sky colour follows the Sun, with dawn and dusk | ✅ 0.7.3 | The same colours; from 0.7.3 daylight and twilight come from the Sun's real altitude (desktop 2.5.2 the same). |
+| The Sun and Moon where they really are: real direction and height, looking towards the equator (docs/SKY_PROJECTION.md) | ✅ 0.7.3 | Replaces the fixed arc (rise bottom-left, set bottom-right), which was a mirror image south of the equator. The desktop gets the same change in 2.5.2; until then the two differ here. |
 | The Moon in its real phase and tilt, shown whenever it's really up (paler by day), using NASA images | ✅ 0.3 | The desktop's moon astronomy and renderer, ported; checked against the same PyEphem reference values. |
 | Stars at night | ✅ 0.3 | |
 | Three cloud layers and a lower deck in heavy cloud, at the desktop's wind speeds (150 s to cross in calm air, 70 s at 10 km/h, 32 s at 40 km/h, 19 s at 100 km/h and above) | ✅ 0.3 | |
-| Clouds move the way the wind blows towards (east to the right), at least 30% sideways for north/south winds | ✅ 0.3 | |
+| Clouds move the way the wind blows towards, at least 30% sideways for north/south winds | ✅ 0.7.3 | East is on the right looking north (Southern Hemisphere) and on the left looking south (Northern), matching the sky. |
 | A new wind eases in over a few seconds (slows, turns, speeds up) | ✅ 0.3 | |
 | Rain slanted by the wind, with splashes; drizzle; swaying snow; rolling fog; lightning with bolts | ✅ 0.3 | |
 | Weather changes cross-fade (clouds, rain/snow/fog, sky tint) | ✅ 0.3 | |
@@ -44,7 +44,7 @@ and where it stands on Android. It's updated with every version.
 |---|---|---|
 | ▶ Play at an hour a second; ⏸ pause | ✅ 0.3 | |
 | Slider in 15-minute steps; Now | ✅ 0.2 | |
-| That hour's weather, the Sun and Moon where they'll be (tomorrow's sunrise and sunset for tomorrow) | ✅ 0.3 | |
+| That hour's weather, the Sun and Moon where they'll really be at that instant | ✅ 0.7.3 | |
 | Card text for that hour: temperature, weather, chance of rain, "▶ Forecast for …" | ✅ 0.3 | |
 | Clouds keep the wind of now (with a note) | ✅ 0.3 | The note is shown under the bar. |
 | Providers without an hourly forecast: the bar says so | ✅ 0.3 | |
