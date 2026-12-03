@@ -16,13 +16,13 @@ shot() { timeout 30 adb exec-out screencap -p > "$OUT/media/$1.png"; log "pictur
 set_tz() { adb shell cmd alarm set-timezone "$1" >/dev/null 2>&1 || adb shell service call alarm 3 s16 "$1" >/dev/null; }
 set_ms() { adb shell cmd alarm set-time "$1" >/dev/null 2>&1; }
 real_now() { python3 -c 'import time; print(int(time.time()*1000))'; }
-add_place() {   # $1 search text, $2 result (starts with)
+add_place() {   # $1 search text, $2 the exact search result to tap (not the search box)
   for t in 1 2 3 4; do
     adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
     tap "Add a place" >/dev/null; sleep 2
     adb shell input text "$1"; sleep 10
     dump; grep -o 'text="[^"]*"' "$OUT/ui.xml" | grep -i "${1//%s/ }" | head -5
-    tap "$2" starts && { sleep 8; log "added $2"; return 0; }
+    if xy=$(python3 "$HERE/find.py" "$OUT/ui.xml" "$2"); then adb shell input tap $xy; sleep 8; log "added $2"; return 0; fi
     adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_BACK; sleep 2
   done; log "could not add $1"; return 1; }
 page() {   # $1: 0-based page in the order the places were added
@@ -48,6 +48,7 @@ timelapse() { # $1 name, $2 tz, $3 start ms, $4 end ms, $5 step minutes, $6 page
 
 adb root >/dev/null 2>&1; sleep 4; adb wait-for-device
 adb shell settings put global auto_time 0; adb shell settings put global auto_time_zone 0
+adb shell settings put system time_12_24 24     # a 24-hour clock in the status bar
 adb shell settings put system screen_off_timeout 1800000; adb shell svc power stayon true
 adb shell cmd statusbar collapse >/dev/null 2>&1
 for i in $(seq 1 40); do timeout 8 adb shell "ping -c 1 -W 3 api.open-meteo.com" >/dev/null 2>&1 && break; sleep 3; done
@@ -55,21 +56,26 @@ adb install "$APK" >/dev/null && log "installed $(adb shell dumpsys package $PKG
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null
 adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 8
 add_place Auckland "Auckland, New Zealand"
-add_place Sydney "Sydney"
-add_place London "London"
-add_place "New%sYork" "New York"
+add_place Sydney "Sydney, New South Wales, Australia"
+add_place London "London, England, United Kingdom"
+add_place "New%sYork" "New York, United States"
 for p in 0 1 2 3; do page $p; log "page $p: $(on_page_name)"; done
+want="Auckland, New Zealand|Sydney, New South Wales, Australia|London, England, United Kingdom|New York, United States"
+got=""; for p in 0 1 2 3; do page $p; got="$got|$(on_page_name | sed -E 's/text="([^"]*)"/\1/')"; done
+[ "${got#|}" = "$want" ] && log "PLACES OK: $want" || { log "PLACES WRONG: ${got#|}"; exit 1; }
 
 log "== the moments"
 python3 - "$MOMENTS" > "$OUT/plan.txt" <<'PY'
 import json, sys
 for m in json.load(open(sys.argv[1])): print(m["key"], m["tz"], m["epoch_ms"], m["city"].replace(" ", "_"))
 PY
-while read -r key tz ms city; do
+exec 3< "$OUT/plan.txt"
+while read -r -u 3 key tz ms city; do
   set_tz "$tz"; set_ms "$ms"; page "$(idx "${city//_/ }")"; sleep 7
   log "$key: on screen $(on_page_name), device $(adb shell date '+%a %d %b %Y %H:%M %Z' | tr -d '\r')"
   shot "$key"
-done < "$OUT/plan.txt"
+done
+exec 3<&-
 
 log "== time-lapses (the clock stepped while recording)"
 ms() { python3 -c "import datetime as d, zoneinfo as z, sys; print(int(d.datetime($1, tzinfo=z.ZoneInfo('$2')).timestamp()*1000))"; }
