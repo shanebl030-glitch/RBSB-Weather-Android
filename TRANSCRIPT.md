@@ -669,3 +669,17 @@ be recorded as passed, and for no more screenshots, videos or unnecessary repeat
 Documented in docs/AUDIT_REPORT_0.7.3.md, section 2a, and TEST_REPORT.md. PR #12 merged next.
 
 Created By Shane BlackbuRn
+
+### 4 Dec 2026, 09:24: 0.7.3 approved; README ready (PR #11)
+
+Shane installed the production-signed 0.7.3 from the draft release over 0.7.2 on his Samsung phone,
+checked it, and approved it for release.
+
+**PR #11 (README: provider keys and privacy):** GitHub had reported a merge conflict. A trial merge
+with main merged cleanly, so main was merged into the branch. Two edits for 0.7.3:
+- "The latest release is 0.7.3 (4 December 2026)", with a link to the release notes;
+- the updating note now covers 0.7.3 over 0.7.2.
+
+README and transcript only: no app code, no rebuild, nothing published.
+
+Created By Shane BlackbuRn

@@ -12,7 +12,8 @@ with its own versions, releases and tests.
 
 ## What it does
 
-The latest release is **0.7.2** (27 November 2026).
+The latest release is **0.7.3** (4 December 2026): the Sun and Moon where they really are in
+your place's sky. See the [release notes](docs/RELEASE_NOTES_0.7.3.md).
 
 - Search for any city or town and save up to 50 places. Swipe between them.
 - The desktop app's animated sky, ported: the Sun and the Moon where they really
@@ -84,8 +85,8 @@ From RBSB-Weather for Android 0.6.2 on Android 14 (the warning screens use an ex
    Chrome or Files). Allow it once.
 3. Tap **Install**.
 
-A new release installs over the one you have, and your places are kept. This includes 0.7.2 over
-0.6.2, 0.7.0 or 0.7.1: see [Signing](#signing).
+A new release installs over the one you have, and your places, settings and widgets are kept.
+This includes 0.7.3 over 0.7.2, and 0.7.2 over 0.6.2, 0.7.0 or 0.7.1: see [Signing](#signing).
 
 To check the download, compare its SHA-256 with `SHA256SUMS`.
 
