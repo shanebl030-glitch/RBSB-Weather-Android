@@ -161,3 +161,18 @@ v0.7.2), with only its version number raised (versionCode 16; 0.7.2 is 14, 0.7.3
 doesn't change how settings, places or widgets are stored. Signed with your key as above, it
 installs over 0.7.3 like any update. Don't uninstall. Any later fix release must then use
 versionCode 17 or higher.
+
+## The Rollback build workflow (signed rollback without signing by hand)
+
+**Actions → Rollback build → Run workflow** (from main). Approve the run when GitHub asks, as for a
+release.
+
+It builds 0.7.2.1 from one fixed commit (`1b619f4`, branch `claude/android-0.7.2.1-rollback`). It
+checks that the app code is v0.7.2's apart from the version number, and runs the tests. It signs
+exactly as the Release workflow does: the same secrets, the test key handing over to your key, and
+the same certificate check. The result goes in a **private draft release**, `v0.7.2.1-rollback`,
+holding `ROLLBACK-ONLY-IF-NEEDED_RBSB-Weather-Android_0.7.2.1.apk` and its SHA-256. **Never
+publish that draft;** it's there so the rollback is ready before you install 0.7.3.
+
+It has the same protections as the Release workflow: run by hand only, from main only, in the
+`release` environment, with your approval. The Release workflow itself is unchanged.

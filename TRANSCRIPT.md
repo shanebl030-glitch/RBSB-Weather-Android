@@ -628,3 +628,24 @@ cancelled: he'll sign at home on Linux Mint with the kit sent at about 10:00, wh
   written and tested, then not committed, so the repository matches the kit Shane has.
 
 Created By Shane BlackbuRn
+
+### 3 Dec 2026, 17:21: Option 2: merge, then the Release workflow
+
+Shane chose to have GitHub sign the release (no signing by hand), approved merging PR #12 into
+main, and asked for these, with Desktop and the Galaxy Watch unchanged:
+- all final CI checks passed before the merge;
+- the same production signing identity and lineage;
+- 0.7.3 installs over 0.7.2, keeping settings, saved places and widgets;
+- a properly signed rollback available before he installs;
+- the release kept as a private draft until he has tested it on his phone and approved publication;
+- step-by-step guidance through the Release workflow.
+
+**For the rollback without signing by hand:** a new "Rollback build" workflow, with the same
+protections as Release (by hand, main only, the `release` environment with his approval). It
+builds 0.7.2.1 from the fixed commit 1b619f4, checks that the app code is v0.7.2's apart from the
+version, runs the tests (227/227), signs exactly as Release does, and makes a private draft
+`v0.7.2.1-rollback` that is never published. Dry run with a throwaway key (branch
+`repro/rollback-workflow`): passed. `release.yml` is unchanged. This commit runs full CI before the
+merge.
+
+Created By Shane BlackbuRn
