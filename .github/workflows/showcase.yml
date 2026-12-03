@@ -1,0 +1,46 @@
+# Visual review of 0.7.3 (repro branch, not for merging; no app change): real screenshots and
+# screen recordings on an Android 14 emulator, published to the showcase-073-media branch.
+# Created By Shane BlackbuRn
+name: Visual review 0.7.3
+on:
+  push:
+    branches: ["repro/showcase-073"]
+permissions:
+  contents: write
+jobs:
+  showcase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build 0.7.3 (the release-candidate code, commit 8167078's app)
+        run: ./gradlew --no-daemon assembleRelease && sha256sum app/build/outputs/apk/release/app-release.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capture on Android 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          heap-size: 256M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/emulator/showcase.sh app/build/outputs/apk/release/app-release.apk showcase-out scripts/emulator/moments.json
+      - name: Publish the pictures and videos (branch showcase-073-media)
+        if: always()
+        run: |
+          set -e
+          cp scripts/emulator/moments.json showcase-out/media/ 2>/dev/null || true
+          cd showcase-out/media && ls -la
+          git init -q -b showcase-073-media && git add -A
+          git -c user.name="RBSB-Weather CI" -c user.email="ci@users.noreply.github.com" commit -q -m "0.7.3 visual review media"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" showcase-073-media
