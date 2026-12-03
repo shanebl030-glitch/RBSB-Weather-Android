@@ -649,3 +649,23 @@ version, runs the tests (227/227), signs exactly as Release does, and makes a pr
 merge.
 
 Created By Shane BlackbuRn
+
+### 3-4 Dec 2026: the final checks and the merge
+
+**The final PR commit 8167078** (same app code as 656a05a):
+- Passed: build and 246/246 tests, lint, emulator walk-through, widget check, and stability on
+  Android 10, 12, 14 and the tablet.
+- Android 15 failed once because of the test setup: Android's quick-settings panel stayed over the
+  app. It passed on rerun.
+- **The 5" phone (Nexus 5) was inconclusive five times:** the emulator process vanished in
+  random-use round 3, with no app fault recorded.
+
+**Shane chose option 1** (wait and retry), which failed again. A side-by-side check, with no app
+change, found that the released 0.7.2 hits the same emulator fault (1 of 2 runs), while 0.7.3
+passed 2 of 2. The runner's memory was ample.
+
+**4 Dec, 07:17:** Shane approved proceeding on that evidence. He asked that the official job not
+be recorded as passed, and for no more screenshots, videos or unnecessary repeat tests.
+Documented in docs/AUDIT_REPORT_0.7.3.md, section 2a, and TEST_REPORT.md. PR #12 merged next.
+
+Created By Shane BlackbuRn

@@ -16,6 +16,7 @@ Created By Shane BlackbuRn
 **0.7.3: final report** (every result in docs/AUDIT_REPORT_0.7.3.md):
 - 246 of 246 automated tests pass, including the new sky accuracy tests and `VersionTest`. Lint has 0 errors.
 - Stability audit on commit 656a05a: passed on Android 10, 12, 14 and 15, the 5" phone and the tablet. Android 14 and 15 passed on the second attempt; the first time, the emulator itself stopped responding.
+- **Final commit 8167078:** everything passed except the 5" phone stability job. It was inconclusive five times: the emulator vanished. It is not counted as a pass. A side-by-side check found the same fault with the released 0.7.2 and none with 0.7.3 (2 of 2 runs passed). Shane accepted this evidence on 4 Dec. Details in docs/AUDIT_REPORT_0.7.3.md, section 2a.
 - Memory: no leak in a 48-round soak on both 0.7.2 and 0.7.3. The audit now reads the memory held after a trim, a stricter check.
 - Update and rollback rehearsal on Android 10, 12, 14 and 15 (0.7.2 → 0.7.3 → 0.7.2.1 → later): every step installed as an update; settings and places were byte for byte the same; the widget stayed.
 - Not tested yet: Shane's phone.

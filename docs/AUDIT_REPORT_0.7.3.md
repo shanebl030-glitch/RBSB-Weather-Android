@@ -30,7 +30,7 @@ data is stored are the same as 0.7.2.
 | Sun and Moon accuracy | Against PyEphem/Astropy over 2,520 moments: Sun within 0.01°, Moon within 0.003° |
 | Emulator walk-through (Android 14) | Passed. Every step worked, with 3 suburbs and 8 world places named correctly |
 | Widget check (Android 12 and 14) | Every widget tap kept the app open. 0 of 30 cold starts crashed on each |
-| Stability audit: walk-through, 2,500 random events and the audit scenarios | **Passed on Android 10, 12, 14 and 15, the 5" phone and the 10" tablet** (details below) |
+| Stability audit: walk-through, 2,500 random events and the audit scenarios | **Commit 656a05a: passed on Android 10, 12, 14 and 15, the 5" phone and the 10" tablet. Final commit 8167078: passed on Android 10, 12, 14 and 15 and the tablet; the 5" phone was NOT passed (inconclusive five times; section 2a), accepted by Shane on the side-by-side evidence** |
 | Memory | No leak (memory soak below) |
 | Update and rollback rehearsal (throwaway key) | **Passed on Android 10, 12, 14 and 15** |
 | Signing script | Signs correctly. Stops, writing nothing, on every failure tried |
@@ -85,6 +85,44 @@ both 0.7.2 and 0.7.3.
 app shows "Notifications are turned off" in Settings only when the status-bar temperature is
 switched on. At that point in the audit it's off, so the message isn't expected. This is the audit
 check, not a fault.
+
+## 2a. The final commit, and the 5" phone (Nexus 5) emulator
+
+**The final pull-request commit `8167078`** has the same app code as 656a05a. It adds only the
+Rollback build workflow, scripts and documents. Its checks, from run 47035819340 and the
+build, emulator and widget runs:
+- **Passed:**
+  - the build and all 246 tests;
+  - lint;
+  - the emulator walk-through;
+  - the widget check;
+  - the stability audit on Android 10, 12 and 14 and the tablet;
+  - Android 15, on its second attempt. On the first, Android's own quick-settings panel, opened by
+    the random taps, stayed over the app, so the audit couldn't reach it. No app crash or freeze
+    was recorded.
+- **Not passed: the 5" phone (Nexus 5 profile), inconclusive in all five attempts.** Each time,
+  the emulator process itself disappeared ("device not found") during the third of five
+  random-use rounds, between ordinary taps. No app crash, "isn't responding" or low-memory
+  warning was recorded first: the device had about 1.4 GB free and the app used about 205 MB.
+  This official job is **not** counted as passed.
+
+**Side-by-side check (run 47141180286, branch `repro/nexus5-diag`, not for merging, no app
+change).** The same 5" phone test, twice each on the released 0.7.2 and on 0.7.3:
+
+| App | Run 1 | Run 2 |
+|---|---|---|
+| 0.7.2 (released) | **the emulator vanished in round 3**, the same failure | passed all 5 rounds |
+| 0.7.3 | passed all 5 rounds, no crash or freeze | passed all 5 rounds, no crash or freeze |
+
+The runner had about 15 GB of memory available throughout, so the emulator wasn't killed for
+lack of memory. The disappearing emulator also happens with the released 0.7.2, so it is a fault
+of this emulator profile, not of 0.7.3. Why the official job hits it every time while the
+side-by-side runs mostly don't is **not known**.
+
+Only random use was rerun side by side. The 5" phone's full audit last passed on 656a05a.
+
+**Decision:** Shane accepted the release candidate on this evidence (4 Dec 2026, 07:17), knowing
+the official 5" phone job had not passed.
 
 ## 3. Memory
 
