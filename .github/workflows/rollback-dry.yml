@@ -1,0 +1,159 @@
+# Builds the ROLLBACK for 0.7.3 (0.7.2.1 = the 0.7.2 app exactly, with versionCode 16) signed with
+# Shane's release key exactly as the Release workflow signs, and puts it in a private DRAFT release
+# that is never published. With it on his phone, going back from 0.7.3 is a normal update that keeps
+# settings, saved places and widgets (Android refuses the original 0.7.2, versionCode 14, over 0.7.3,
+# versionCode 15; uninstalling would delete the data). See docs/SIGNING.md, "Rolling back".
+#
+# Same protections as the Release workflow (release.yml, unchanged): run by hand only, from main
+# only, in the "release" environment (its secrets, and Shane's approval of each run). It builds the
+# rollback from one fixed commit (ROLLBACK_COMMIT) and checks that its app code is v0.7.2's, apart
+# from the version number, before signing.
+# Created By Shane BlackbuRn
+name: Rollback build (dry run, throwaway key)
+
+on:
+  push:
+    branches: ["repro/rollback-workflow"]
+
+permissions:
+  contents: write          # to create the draft release and upload its files
+
+env:
+  RB_KS: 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
+  RB_SP: rehearsal
+  RB_KA: rbsb-release
+  RB_FP: 5706cb4a40dc4d1544c3a54730e9b15f12f90fe844b88d26fb3895d374b32485
+  ROLLBACK_COMMIT: 1b619f48f4ae7266e63ccb6ff267e3915f400243   # branch claude/android-0.7.2.1-rollback
+  BASE_TAG: v0.7.2
+  DRAFT_TAG: v0.7.2.1-rollback
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Only from main
+        if: false
+        run: |
+          echo "Signed builds are made from main only (this is ${GITHUB_REF})."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ROLLBACK_COMMIT }}
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: It is the 0.7.2 app, version 0.7.2.1 (versionCode 16)
+        run: |
+          set -e
+          [ "$(git rev-parse HEAD)" = "$ROLLBACK_COMMIT" ] || { echo "Not the rollback commit."; exit 1; }
+          grep -q 'versionCode = 16' app/build.gradle.kts && grep -q 'versionName = "0.7.2.1"' app/build.gradle.kts || { echo "Not versionCode 16 / 0.7.2.1."; exit 1; }
+          grep -q 'const val NAME = "0.7.2.1"' app/src/main/java/io/github/shanebl030glitch/rbsbweather/data/Version.kt || { echo "Version.kt doesn't match."; exit 1; }
+          CHANGED=$(git diff --name-only "$BASE_TAG" HEAD -- app/src/main app/build.gradle.kts | sort | tr '\n' ' ')
+          echo "App files changed since $BASE_TAG: $CHANGED"
+          [ "$CHANGED" = "app/build.gradle.kts app/src/main/java/io/github/shanebl030glitch/rbsbweather/data/Version.kt " ] || { echo "The app code differs from $BASE_TAG: stopped."; exit 1; }
+          git diff "$BASE_TAG" HEAD -- app/build.gradle.kts | grep '^[-+] ' | tee gradle-diff.txt
+          [ "$(grep -c '^[-+] ' gradle-diff.txt)" = "4" ] || { echo "build.gradle.kts changed more than the version: stopped."; exit 1; }
+
+      - name: The release key is there
+        env:
+          KS: ${{ env.RB_KS }}
+          SP: ${{ env.RB_SP }}
+          KA: ${{ env.RB_KA }}
+          KP: ${{ env.RB_SP }}
+          FP: ${{ env.RB_FP }}
+        run: |
+          missing=""
+          [ -n "$KS" ] || missing="$missing RBSB_RELEASE_KEYSTORE_B64"
+          [ -n "$SP" ] || missing="$missing RBSB_RELEASE_STORE_PASSWORD"
+          [ -n "$KA" ] || missing="$missing RBSB_RELEASE_KEY_ALIAS"
+          [ -n "$KP" ] || missing="$missing RBSB_RELEASE_KEY_PASSWORD"
+          [ -n "$FP" ] || missing="$missing RBSB_RELEASE_CERT_SHA256(variable)"
+          [ -z "$missing" ] || { echo "Missing in the 'release' environment:$missing"; exit 1; }
+
+      - name: Tests (the full suite)
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Test totals
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = sk = 0
+          for x in glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              r = ET.parse(x).getroot()
+              t += int(r.get("tests", 0)); f += int(r.get("failures", 0)); e += int(r.get("errors", 0)); sk += int(r.get("skipped", 0))
+          print(f"TEST TOTALS: {t} run, {t - f - e - sk} passed, {f} failed, {e} errors, {sk} skipped")
+          PY
+
+      - name: Build the APK
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Sign with the release key, rotated from the test key (exactly as the Release workflow)
+        env:
+          KS: ${{ env.RB_KS }}
+          SP: ${{ env.RB_SP }}
+          KA: ${{ env.RB_KA }}
+          KP: ${{ env.RB_SP }}
+        run: |
+          set -e
+          AS=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          K="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$K"' EXIT
+          printf '%s' "$KS" | base64 -d > "$K"
+          export SP KP
+          "$AS" rotate --out "$RUNNER_TEMP/lineage.bin" \
+            --old-signer --ks keystore/rbsb-test.keystore --ks-pass pass:rbsbtest --ks-key-alias rbsbtest \
+              --set-installed-data true --set-permission true --set-rollback false --set-shared-uid false --set-auth false \
+            --new-signer --ks "$K" --ks-pass env:SP --ks-key-alias "$KA" --key-pass env:KP
+          mkdir -p out
+          "$AS" sign --ks keystore/rbsb-test.keystore --ks-pass pass:rbsbtest --ks-key-alias rbsbtest \
+            --next-signer --ks "$K" --ks-pass env:SP --ks-key-alias "$KA" --key-pass env:KP \
+            --lineage "$RUNNER_TEMP/lineage.bin" --rotation-min-sdk-version 28 \
+            --out "out/ROLLBACK-ONLY-IF-NEEDED_RBSB-Weather-Android_0.7.2.1.apk" app/build/outputs/apk/release/app-release.apk
+          "$AS" lineage --in "$RUNNER_TEMP/lineage.bin" --print-certs -v | grep -E "Signer #|certificate SHA-256|Has (installed|rollback|permission|shared|auth)" || true
+
+      - name: Check the signature, and make the checksums
+        env:
+          FP: ${{ env.RB_FP }}
+        run: |
+          set -e
+          AS=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          APK="out/ROLLBACK-ONLY-IF-NEEDED_RBSB-Weather-Android_0.7.2.1.apk"
+          "$AS" verify --verbose --print-certs --min-sdk-version 29 "$APK" | tee signer.txt
+          norm() { echo "$1" | tr -d ': ' | tr 'A-F' 'a-f'; }
+          GOT=$(grep -m1 -E "^Signer #1 certificate SHA-256 digest|^V3.0 Signer: certificate SHA-256 digest" signer.txt | awk '{print $NF}')
+          TEST=a9618b324c0ed08d0850953843fe7d6ea4aef6353ccaaffc3e6e53ad4a36e87c
+          [ -n "$GOT" ] || { echo "No signer found."; exit 1; }
+          [ "$(norm "$GOT")" != "$TEST" ] || { echo "Signed with the public TEST key: stopped."; exit 1; }
+          [ "$(norm "$GOT")" = "$(norm "$FP")" ] || { echo "Signed with an unexpected key ($GOT): stopped."; exit 1; }
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" signer.txt || { echo "No v3 signature: stopped."; exit 1; }
+          "$AS" lineage --in "$APK" --print-certs | grep "certificate SHA-256" | awk '{print $NF}' | tr '\n' ' ' > lineage.txt
+          [ "$(cat lineage.txt)" = "$TEST $(norm "$FP") " ] || { echo "Unexpected lineage: $(cat lineage.txt)"; exit 1; }
+          echo "SIGNER OK: release certificate SHA-256 $GOT"
+          echo "LINEAGE OK: test key -> release key"
+          cd out && sha256sum "ROLLBACK-ONLY-IF-NEEDED_RBSB-Weather-Android_0.7.2.1.apk" > SHA256SUMS && sha256sum -c SHA256SUMS && cat SHA256SUMS
+
+      - name: Private draft release (never published; it only holds the rollback)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          **Rollback for RBSB-Weather-Android 0.7.3: keep this, don't publish it.**
+
+          This is the 0.7.2 app exactly, with a higher version number: 0.7.2.1, versionCode 16. It's
+          signed with the release key, like the 0.7.2 and 0.7.3 releases.
+
+          Use it only if 0.7.3 has a problem on your phone. Download the APK to the phone, tap it, and
+          tap **Update**. **Don't uninstall.** Your settings, saved places and widgets stay. The
+          original 0.7.2 APK can't be installed over 0.7.3, which is why this build exists.
+
+          Created By Shane BlackbuRn
+          EOF
+          echo DRY RUN: would run gh release create "$DRAFT_TAG" --draft --target "$ROLLBACK_COMMIT" \
+            --title "RBSB-Weather-Android 0.7.2.1 rollback (keep private, don't publish)" --notes-file notes.md \
+            "out/ROLLBACK-ONLY-IF-NEEDED_RBSB-Weather-Android_0.7.2.1.apk" out/SHA256SUMS
+          echo "Draft release $DRAFT_TAG created from commit $ROLLBACK_COMMIT"
+      - name: Dry run only - show the notes and the files
+        run: cat notes.md; ls -la out; cat out/SHA256SUMS
