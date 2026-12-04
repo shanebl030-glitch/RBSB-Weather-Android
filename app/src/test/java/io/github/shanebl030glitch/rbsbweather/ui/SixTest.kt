@@ -62,7 +62,9 @@ class SixTest {
     }
 
     @Test fun upToDateBadChecksumAndSkip() {
-        val gh = FakeGitHub(io.github.shanebl030glitch.rbsbweather.data.Version.NAME)
+        // GitHub's newest release is the running version. A release tag is always a plain number, so the
+        // development build (0.8.0-dev) compares with release 0.8.0, the same version: up to date.
+        val gh = FakeGitHub(io.github.shanebl030glitch.rbsbweather.data.Version.NAME.substringBefore("-"))
         val store = UpdateStore(tmp.newFolder("st"))
         val m = model()
         compose.setContent { UpdatesScreen(m.state.value, m, client = gh.client(), store = store, dir = tmp.newFolder("dl"), checkApk = { null }, install = { true }, canInstall = { true }) }
