@@ -61,6 +61,13 @@ jobs:
           cat app/build/watch-payloads/expected.properties
           ls -l app/build/watch-payloads
           sha256sum app/build/outputs/apk/debug/app-debug.apk
+      - name: The phone's .dev APK into the log (manual runs only; Claude collects the exact tested file from here)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          F=app/build/outputs/apk/debug/app-debug.apk
+          echo "APKFILE-BEGIN rbsb-weather-android_0.8.0-dev_debug.apk $(stat -c %s $F) $(sha256sum $F | cut -d' ' -f1)"
+          base64 -w 4000 $F
+          echo "APKFILE-END"
       - uses: actions/upload-artifact@v4
         with: { name: phone-payloads, path: app/build/watch-payloads, retention-days: 7 }
       - uses: actions/upload-artifact@v4
@@ -103,6 +110,13 @@ jobs:
           yes | "$SDK" $CH "emulator" "platform-tools" "$IMG" > /dev/null
       - name: Build the watch app and its tests
         run: ./gradlew --no-daemon :wear:assembleDebug :wear:assembleDebugAndroidTest
+      - name: The watch APK into the log (manual runs only; the exact file tested below)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          F=wear/build/outputs/apk/debug/wear-debug.apk
+          echo "APKFILE-BEGIN rbsb-weather-watch_0.1.3-dev_debug.apk $(stat -c %s $F) $(sha256sum $F | cut -d' ' -f1)"
+          base64 -w 4000 $F
+          echo "APKFILE-END"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -209,7 +223,14 @@ jobs:
           # opened fresh (-S stops it first, -W waits until its screen is shown)
           adb shell am start -S -W -n $PROD/.MainActivity | tr -d '\r' | grep -E "Status|LaunchState|TotalTime" | sed 's/^/  /'
           sleep 3
-          if adb shell pidof $PROD > /dev/null && ! adb logcat -d | grep -A8 "FATAL EXCEPTION" | grep -q "Process: $PROD,"; then
+          echo "processes:"; adb shell ps -A -o PID,NAME | grep rbsbweather | sed 's/^/  /'
+          echo "on screen: $(adb shell dumpsys activity activities | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' | sed 's/^ *//')"
+          CRASH=$(adb logcat -d | grep -A12 "FATAL EXCEPTION" | grep -A11 "Process: $PROD," || true)
+          if [ -n "$CRASH" ]; then echo "$CRASH"; echo "PRODUCTION STAND-IN: CRASHED"; FAIL=1
+          elif adb shell ps -A -o NAME | tr -d '\r' | grep -qx "$PROD" || adb shell dumpsys activity activities | grep -q "$PROD/"; then
             echo "PRODUCTION STAND-IN: still opens, no crash"
-          else echo "PRODUCTION STAND-IN: doesn't open"; FAIL=1; fi
+          else
+            adb logcat -d | grep -E "rbsbweather[^.]|Process $PROD |ActivityManager.*$PROD[^.]" | tail -20
+            echo "PRODUCTION STAND-IN: doesn't open"; FAIL=1
+          fi
           [ $FAIL = 0 ] && echo "WATCHLINK PHONE: PASS" || { echo "WATCHLINK PHONE: FAIL"; exit 1; }
