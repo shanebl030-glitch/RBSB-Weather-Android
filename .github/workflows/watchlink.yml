@@ -205,11 +205,19 @@ jobs:
           PROD=io.github.shanebl030glitch.rbsbweather; DEV=$PROD.dev
           info() { adb shell dumpsys package "$1" | tr -d '\r' | grep -E "^ *(versionName|versionCode|firstInstallTime|lastUpdateTime)=" | sed 's/^ *//' | sort; }
           adb install standin-0.7.3.apk | tail -1
-          adb shell am start -n $PROD/.MainActivity > /dev/null; sleep 12          # it makes its own settings
+          adb shell pm grant $PROD android.permission.POST_NOTIFICATIONS            # no permission prompt over the app
+          # opened fresh (-S stops it first, -W waits until its screen is shown); is it running 10 s later?
+          opens() {
+            adb shell am start -S -W -n $PROD/io.github.shanebl030glitch.rbsbweather.MainActivity | tr -d '\r' | grep -E "^Status" | sed 's/^/  /'
+            sleep 10
+            adb shell ps -A -o NAME | tr -d '\r' | grep -qx "$PROD" && echo running || echo "not running"
+          }
+          CONTROL=$(opens); echo "STAND-IN ALONE: $CONTROL"           # the control, before the .dev app exists
           adb shell am force-stop $PROD
           BEFORE=$(info $PROD); echo "STAND-IN BEFORE:"; echo "$BEFORE"
           adb logcat -c
           adb install dev/app-debug.apk | tail -1
+          adb shell pm grant $DEV android.permission.POST_NOTIFICATIONS
           adb shell pm list packages | grep rbsbweather
           adb shell am start -n $DEV/io.github.shanebl030glitch.rbsbweather.MainActivity > /dev/null
           sleep 40                                                                    # first start, scheduling, the first background run
@@ -220,17 +228,9 @@ jobs:
           adb shell pidof $DEV > /dev/null && echo "DEV APP: running" || { echo "DEV APP: not running"; FAIL=1; }
           if adb logcat -d | grep -A8 "FATAL EXCEPTION" | grep -q "$DEV"; then adb logcat -d | grep -A20 "FATAL EXCEPTION"; echo "DEV APP: CRASHED"; FAIL=1; else echo "DEV APP: no crash"; fi
           echo "WATCH LINK LOG:"; adb logcat -d -s RBSBWatchLink:I | tail -10
-          # opened fresh (-S stops it first, -W waits until its screen is shown)
-          adb shell am start -S -W -n $PROD/.MainActivity | tr -d '\r' | grep -E "Status|LaunchState|TotalTime" | sed 's/^/  /'
-          sleep 3
-          echo "processes:"; adb shell ps -A -o PID,NAME | grep rbsbweather | sed 's/^/  /'
-          echo "on screen: $(adb shell dumpsys activity activities | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' | sed 's/^ *//')"
+          AGAIN=$(opens); echo "STAND-IN WITH .dev INSTALLED: $AGAIN"
           CRASH=$(adb logcat -d | grep -A12 "FATAL EXCEPTION" | grep -A11 "Process: $PROD," || true)
           if [ -n "$CRASH" ]; then echo "$CRASH"; echo "PRODUCTION STAND-IN: CRASHED"; FAIL=1
-          elif adb shell ps -A -o NAME | tr -d '\r' | grep -qx "$PROD" || adb shell dumpsys activity activities | grep -q "$PROD/"; then
-            echo "PRODUCTION STAND-IN: still opens, no crash"
-          else
-            adb logcat -d | grep -E "rbsbweather[^.]|Process $PROD |ActivityManager.*$PROD[^.]" | tail -20
-            echo "PRODUCTION STAND-IN: doesn't open"; FAIL=1
-          fi
+          elif echo "$AGAIN" | grep -q "^running" && [ "$CONTROL" = "$AGAIN" ]; then echo "PRODUCTION STAND-IN: opens and keeps running, as before the .dev app"
+          else echo "PRODUCTION STAND-IN: behaved differently (alone: $CONTROL / now: $AGAIN)"; FAIL=1; fi
           [ $FAIL = 0 ] && echo "WATCHLINK PHONE: PASS" || { echo "WATCHLINK PHONE: FAIL"; exit 1; }
