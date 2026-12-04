@@ -141,26 +141,26 @@ class WatchSyncTest {
 
     @Test fun `refresh requests from the watch fetch at most once every 10 minutes`() = runTest {
         val r = Rig(); r.cache = base.copy(fetchedAt = t0 - 50 * 60_000L)
-        assertTrue(r.run(Reason.WATCH_REQUEST, haveFetchedAt = t0 - 50 * 60_000L).fetched)
+        assertTrue(r.run(Reason.WATCH_REQUEST, have = t0 - 50 * 60_000L).fetched)
         assertEquals(1, r.fetches); assertEquals(1, r.transport.snapshots.size)
         // the weather ages; a second request 5 minutes later doesn't fetch again
         r.now += 5 * 60_000L; r.cache = base.copy(fetchedAt = t0 - 50 * 60_000L)
-        val o = r.run(Reason.WATCH_REQUEST, haveFetchedAt = t0)
+        val o = r.run(Reason.WATCH_REQUEST, have = t0)
         assertFalse(o.fetched); assertEquals(1, r.fetches)
         // 10 minutes after the first: fetches again
         r.now = t0 + 10 * 60_000L
-        assertTrue(r.run(Reason.WATCH_REQUEST, haveFetchedAt = t0).fetched); assertEquals(2, r.fetches)
+        assertTrue(r.run(Reason.WATCH_REQUEST, have = t0).fetched); assertEquals(2, r.fetches)
     }
 
     @Test fun `a request from a watch that already has the latest weather sends nothing new`() = runTest {
         val r = Rig(); r.cache = base.copy(fetchedAt = t0 - 9 * 60_000L)       // under 10 minutes old
         r.run(Reason.PERIODIC)
-        val o = r.run(Reason.WATCH_REQUEST, haveFetchedAt = r.cache!!.fetchedAt)
+        val o = r.run(Reason.WATCH_REQUEST, have = r.cache!!.fetchedAt)
         assertFalse(o.fetched)                                    // 9 minutes old: no fetch for a watch request
         assertFalse(o.sent)
         assertEquals(1, r.transport.snapshots.size)
         // a watch with older weather is sent what the phone has
-        assertTrue(r.run(Reason.WATCH_REQUEST, haveFetchedAt = r.cache!!.fetchedAt - 1).sent)
+        assertTrue(r.run(Reason.WATCH_REQUEST, have = r.cache!!.fetchedAt - 1).sent)
     }
 
     @Test fun `Send to watch now fetches at most once a minute, and always sends`() = runTest {
