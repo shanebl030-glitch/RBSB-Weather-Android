@@ -105,7 +105,7 @@ fun WatchScreen(state: UiState, model: AppModel, modifier: Modifier = Modifier) 
         Text("On the watch, the weather is marked as ageing after 45 minutes, outdated after 3 hours, and clearly old after 12 hours.",
             fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         Text("What is sent", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
-        Text("For one place: its name and position (rounded to about 100 m), the current weather, 48 hours and 10 days of forecast, " +
+        Text("For one place: its name and position (rounded to about 100 m), the current weather, 48 hours and 7 days of forecast, " +
             "wind, the warnings you see here (muted ones are left out), sunrise and sunset, the Moon, and your units and clock. " +
             "It goes only to your own watch through Wear OS, never to the internet.", fontSize = 13.sp)
     }

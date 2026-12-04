@@ -145,7 +145,7 @@ The **Wind** tab shows the world's weather on a globe, from NOAA's Global Foreca
 
 RBSB-Weather Watch on a Galaxy Watch (or another Wear OS watch) shows this phone's weather. The watch needs no weather service or key of its own: the phone fetches the weather and sends it. Set it up in Menu (⋮) → **Settings** → **Galaxy Watch**.
 
-* **Send the weather to my watch:** on by default. The watch gets the place your widgets show (📍 My location if you use it there), with the current weather, 48 hours and 10 days of forecast, wind, the warnings you see in the app (muted ones are left out), sunrise and sunset, the Moon, and your units and clock.
+* **Send the weather to my watch:** on by default. The watch gets the place your widgets show (📍 My location if you use it there), with the current weather, 48 hours and 7 days of forecast, wind, the warnings you see in the app (muted ones are left out), sunrise and sunset, the Moon, and your units and clock.
 * **How it stays up to date:** whenever the phone gets new weather for that place (in the app, a widget or the background check), or the warnings change, it is sent within seconds. While a watch with the app is connected, the phone also refreshes in the background **every 30 minutes, every hour (the default) or every 2 hours**. With no watch connected, the background refresh does nothing and uses no data, and weather the watch already has is never sent again.
 * **When the watch reconnects** (back in Bluetooth range, or turned on), it is sent the latest weather straight away.
 * **Send to watch now:** fetches fresh weather (at most once a minute) and sends it. Opening the app on the watch with weather over 45 minutes old also asks the phone for fresh weather (at most once every 10 minutes).

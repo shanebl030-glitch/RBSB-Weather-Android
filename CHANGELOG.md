@@ -10,7 +10,7 @@ A separate app from RBSB-Weather for the desktop, with its own versions.
 
 ### Added
 - **Settings → Galaxy Watch:** send the weather to the watch (on by default), its status (connected, last sent, any problem), **Send to watch now**, the background refresh (every 30 minutes, every hour by default, or every 2 hours), and what is sent.
-- **What is sent** (`watchlink/SnapshotBuilder.kt`): for the place the widgets show, the current weather, 48 hours and 10 days, wind, the warnings the phone shows (muted ones left out), sunrise and sunset, the Moon (from the phone's own Moon.kt, identical to the watch's), the place rounded to about 100 m, and the units, clock, animations and warning level.
+- **What is sent** (`watchlink/SnapshotBuilder.kt`): for the place the widgets show, the current weather, 48 hours and 7 days (all the days the providers give; the format allows up to 10), wind, the warnings the phone shows (muted ones left out), sunrise and sunset, the Moon (from the phone's own Moon.kt, identical to the watch's), the place rounded to about 100 m, and the units, clock, animations and warning level.
   - A real IANA time zone is always sent, never "auto" (My location under MET Norway): the forecast's zone, the place's, the phone's own when its offset matches, else a whole-hour zone. A forecast whose zone can't be known isn't sent.
   - A value outside the format's ranges is sent as missing, never invented or clamped.
 - **When it is sent** (`watchlink/WatchSync.kt`):
@@ -23,6 +23,7 @@ A separate app from RBSB-Weather for the desktop, with its own versions.
 - **The development build** is a separate app, "RBSB-Weather dev" (package `…rbsbweather.dev`, version 0.8.0-dev, test key, the same identity as RBSB-Weather Watch's development build). It installs beside the production app without touching it. Its updater can't install or update the production app (a different package is refused).
 
 ### Changed
+- **7 days of forecast on the watch** (Shane, 5 Dec 2026: happy with 7): the providers give 7 days; the wording in Settings → Galaxy Watch and the user guide says so.
 - **versionCode 17:** 16 is the signed 0.7.2.1 rollback build, so 0.8.0 must be above it to install over it.
 - `Version.NAME` now comes from the build (0.8.0, or 0.8.0-dev in the development build), so it can't disagree with the installed version again.
 - CI: the development branches don't replace the `test-builds` branch (their release-type APK would clash with the installed production 0.7.3).
