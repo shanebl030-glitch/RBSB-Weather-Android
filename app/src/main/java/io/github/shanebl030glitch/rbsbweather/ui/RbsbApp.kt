@@ -80,6 +80,7 @@ fun RbsbApp(model: AppModel) {
                             Screen.ABOUT -> "About"
                             Screen.UPDATES -> "Check for updates"
                             Screen.CONNECTION -> "Test connection"
+                            Screen.WATCH -> "Galaxy Watch"
                         })
                     },
                     navigationIcon = {
@@ -138,6 +139,7 @@ fun RbsbApp(model: AppModel) {
                 Screen.PROVIDERS -> ProvidersScreen(state, model, m)
                 Screen.ALERT_SETTINGS -> AlertSettingsScreen(state, model, m)
                 Screen.QUAKE_SETTINGS -> QuakeSettingsScreen(state, model, m)
+                Screen.WATCH -> WatchScreen(state, model, m)
                 Screen.WARNINGS -> WarningsScreen(state, model, m)
                 Screen.QUAKES -> QuakesScreen(state, model, m)
                 Screen.HELP -> HelpScreen(m)

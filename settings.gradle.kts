@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "RBSB-Weather-Android"
 include(":app")
+include(":sync")       // 0.8.0: the watch sync format, an exact copy of RBSB-Weather Watch's sync module

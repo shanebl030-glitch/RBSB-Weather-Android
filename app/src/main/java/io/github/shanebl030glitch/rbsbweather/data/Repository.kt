@@ -46,6 +46,8 @@ class WeatherRepository(
     /** When each provider was last asked about each place (quota guard). */
     private val asked = java.util.concurrent.ConcurrentHashMap<String, Long>()
     @Volatile private var primaryFailedAt: Pair<String, Long>? = null
+    /** 0.8.0: told about every forecast fetched (the watch link sends it on if it's the watch's place). */
+    @Volatile var onFetched: ((Forecast) -> Unit)? = null
 
     fun status(id: String): ProviderStatus = statuses[id] ?: ProviderStatus()
 
@@ -90,6 +92,7 @@ class WeatherRepository(
                 statuses[p.id] = status(p.id).copy(lastOk = clock(), usage = safeUsage(p))
                 if (p.id == primary) primaryFailedAt = null
                 cache?.save(fc)
+                try { onFetched?.invoke(fc) } catch (e: Exception) { }
                 return fc
             } catch (e: Exception) {
                 val msg = if (e is WeatherException) e.message ?: "failed" else "unexpected problem (${e.javaClass.simpleName})"

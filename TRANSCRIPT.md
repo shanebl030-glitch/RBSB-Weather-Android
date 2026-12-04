@@ -683,3 +683,14 @@ with main merged cleanly, so main was merged into the branch. Two edits for 0.7.
 README and transcript only: no app code, no rebuild, nothing published.
 
 Created By Shane BlackbuRn
+
+
+## 5 Dec 2026: Android 0.8.0, live weather to the Galaxy Watch (Phase D)
+
+Shane approved Phase D (07:14): a separate `.dev` development app with the matching package and test key; production 0.7.3, its settings, places and widgets untouched; the Stage 1 snapshot format with real weather, forecasts, wind, warnings, place and astronomy; automatic sync, a 60-minute default background refresh (30/60/120) and manual refresh from phone and watch with rate limits; the 45-minute, 3-hour and 12-hour indicators kept; the latest weather sent when the watch reconnects; the Sun and Moon calculations and NASA Moon unchanged; tested on paired emulators before APKs for his devices. PR #4 stays unmerged; no production signing, merges or releases without his approval.
+
+Raised at once: a Bluetooth-paired emulator test needs the Wear OS companion app signed in to the Play Store, which CI can't do. Instead: the phone's real payloads through the watch's real receiver on a Wear OS emulator, the .dev app beside a 0.7.3 stand-in on a phone emulator, and the decisive paired test on his own A22 and SM-R950.
+
+Found while building: the watch already marks weather at 45 minutes, 3 hours and 12 hours; versionCode 16 is taken by the 0.7.2.1 rollback, so 0.8.0 is 17; the development branches must not replace `test-builds`.
+
+Created By Shane BlackbuRn

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Development build (0.8.0): its own name, so it can't be mistaken for the production app it
+     installs beside. Created By Shane BlackbuRn -->
+<resources>
+    <string name="app_name">RBSB-Weather dev</string>
+    <string name="widget_small_name">RBSB-Weather dev (small)</string>
+    <string name="widget_large_name">RBSB-Weather dev with 5 days</string>
+</resources>

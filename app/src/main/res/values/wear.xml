@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.8.0: tells RBSB-Weather Watch that this phone app can send it the weather (protocol 1).
+     Created By Shane BlackbuRn -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>rbsb_phone</item>
+        <item>rbsb_phone_v1</item>
+    </string-array>
+</resources>

@@ -61,7 +61,7 @@ val API_HOSTS = mapOf("open-meteo" to "https://api.open-meteo.com/", "met.no" to
     "visualcrossing" to "https://weather.visualcrossing.com/", "tomorrow" to "https://api.tomorrow.io/",
     "wunderground" to "https://api.weather.com/")
 
-enum class Screen { HOME, MOON, EARTH, WIND, SEARCH, PLACES, SETTINGS, PROVIDERS, ALERT_SETTINGS, QUAKE_SETTINGS, WARNINGS, QUAKES, HELP, ABOUT, UPDATES, CONNECTION }
+enum class Screen { HOME, MOON, EARTH, WIND, SEARCH, PLACES, SETTINGS, PROVIDERS, ALERT_SETTINGS, QUAKE_SETTINGS, WARNINGS, QUAKES, HELP, ABOUT, UPDATES, CONNECTION, WATCH }
 
 sealed interface SearchState {
     data object Idle : SearchState
@@ -110,6 +110,7 @@ class AppModel(
     private val notify: (List<Notice>, Settings) -> Unit = { _, _ -> },
     private val onTempNotification: (Boolean) -> Unit = {},     // show or remove the temperature notification
     private val onWidgetPlace: () -> Unit = {},                 // the widgets' place changed (0.7)
+    private val onSettingsSaved: (Settings) -> Unit = {},       // 0.8.0: the watch link follows settings changes
 ) {
     private val _state = MutableStateFlow(UiState(settings = Settings.fromJson(store.load()),
         keysSaved = ALL_PROVIDERS.filter { it.needsKey && providers?.hasKey(it.id) == true }.map { it.id }.toSet()))
@@ -522,14 +523,19 @@ class AppModel(
         } catch (e: Exception) {
             _state.update { it.copy(message = "Couldn't save your settings: ${e.message}") }
         }
+        try { onSettingsSaved(s) } catch (e: Exception) { }
     }
+
+    /** Settings → Galaxy Watch (0.8.0). */
+    fun setWatchLink(w: io.github.shanebl030glitch.rbsbweather.data.WatchLinkSettings) =
+        saveSettings(_state.value.settings.copy(watchLink = w))
 
     // ------------------------------------------------------------ navigation
     fun go(screen: Screen) = _state.update { it.copy(screen = screen, search = if (screen == Screen.SEARCH) SearchState.Idle else it.search) }
     fun back(): Boolean {
         val sc = _state.value.screen
         if (sc == Screen.HOME) return false
-        _state.update { it.copy(screen = if (sc in setOf(Screen.PROVIDERS, Screen.ALERT_SETTINGS, Screen.QUAKE_SETTINGS)) Screen.SETTINGS else Screen.HOME, focusQuake = null) }
+        _state.update { it.copy(screen = if (sc in setOf(Screen.PROVIDERS, Screen.ALERT_SETTINGS, Screen.QUAKE_SETTINGS, Screen.WATCH)) Screen.SETTINGS else Screen.HOME, focusQuake = null) }
         return true
     }
     fun say(msg: String) = _state.update { it.copy(message = msg) }

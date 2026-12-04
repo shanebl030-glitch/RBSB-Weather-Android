@@ -187,6 +187,7 @@ fun SettingsScreen(state: UiState, model: AppModel, modifier: Modifier = Modifie
         MyLocationSection(state, model)
         SettingsLink("Weather Alerts", "Official warnings, your own limits, notifications", "openAlertSettings") { model.go(Screen.ALERT_SETTINGS) }
         SettingsLink("Earthquakes", "What to show, and when to notify", "openQuakeSettings") { model.go(Screen.QUAKE_SETTINGS) }
+        SettingsLink("Galaxy Watch", "Send this phone's weather to RBSB-Weather Watch", "openWatchSettings") { model.go(Screen.WATCH) }
         Card(Modifier.fillMaxWidth().clickable { model.go(Screen.PROVIDERS) }.testTag("openProviders")) {
             Column(Modifier.padding(14.dp)) {
                 Text("Weather Providers", fontWeight = FontWeight.Bold)

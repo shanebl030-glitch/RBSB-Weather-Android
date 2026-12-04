@@ -141,6 +141,18 @@ The **Wind** tab shows the world's weather on a globe, from NOAA's Global Foreca
 * **About the animation:** Android doesn't let widgets run live animation the way a desktop can. RBSB-Weather draws a few seconds of the sky and the widget loops them. It's redrawn every time the weather updates, so the Sun and Moon move on. If your phone's launcher won't take that many pictures, the widget shows a still picture instead. Turning off **Animated sky** in Settings also makes the widget still.
 * The widgets show the place you last looked at in the app, or 📍 My location if you use it (see **📍 My location**). They update when the app does, and by themselves about every 30 minutes when the weather is older than your refresh setting. Tap a widget to open the app.
 
+## Galaxy Watch
+
+RBSB-Weather Watch on a Galaxy Watch (or another Wear OS watch) shows this phone's weather. The watch needs no weather service or key of its own: the phone fetches the weather and sends it. Set it up in Menu (⋮) → **Settings** → **Galaxy Watch**.
+
+* **Send the weather to my watch:** on by default. The watch gets the place your widgets show (📍 My location if you use it there), with the current weather, 48 hours and 10 days of forecast, wind, the warnings you see in the app (muted ones are left out), sunrise and sunset, the Moon, and your units and clock.
+* **How it stays up to date:** whenever the phone gets new weather for that place (in the app, a widget or the background check), or the warnings change, it is sent within seconds. While a watch with the app is connected, the phone also refreshes in the background **every 30 minutes, every hour (the default) or every 2 hours**. With no watch connected, the background refresh does nothing and uses no data, and weather the watch already has is never sent again.
+* **When the watch reconnects** (back in Bluetooth range, or turned on), it is sent the latest weather straight away.
+* **Send to watch now:** fetches fresh weather (at most once a minute) and sends it. Opening the app on the watch with weather over 45 minutes old also asks the phone for fresh weather (at most once every 10 minutes).
+* **On the watch:** the weather is marked as ageing after 45 minutes, outdated after 3 hours, and clearly old after 12 hours.
+* **The status line** says whether the watch is connected, when the weather was last sent, and if anything stopped it.
+* **Privacy:** the place's position is sent rounded to about 100 m. Everything goes only to your own watch through Wear OS, never to the internet.
+
 ## Settings
 
 Menu (⋮) → **Settings**: temperature (°C or °F), wind speed (km/h, m/s, mph or knots), rain (mm or inches), 12- or 24-hour time, how often to refresh, and whether the sky is animated (turn it off to save battery).

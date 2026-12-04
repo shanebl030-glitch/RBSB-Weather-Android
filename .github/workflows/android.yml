@@ -29,8 +29,11 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.14.1-sdk34
+      - name: The shared sync module is an unchanged copy of the watch's (0.8.0)
+        run: |
+          cd sync && sha256sum --quiet -c UPSTREAM.sha256 && echo "sync module identical to the recorded watch copy"
       - name: Tests
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest :sync:test
       - name: Test totals
         if: always()
         run: |
@@ -58,12 +61,14 @@ jobs:
                           print(line)
           PY
       - name: Build the APK
-        run: ./gradlew --no-daemon --stacktrace assembleRelease
+        run: ./gradlew --no-daemon --stacktrace assembleRelease assembleDebug
       - name: Name the APK and its checksum
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/rbsb-weather-android_${VERSION}.apk"
+          # 0.8.0: the development build ("RBSB-Weather dev", package …rbsbweather.dev) installs beside the production app
+          cp app/build/outputs/apk/debug/app-debug.apk "out/rbsb-weather-android_${VERSION}-dev_debug.apk"
           cd out && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -81,7 +86,9 @@ jobs:
       # The latest test build of each push, on its own branch (replaced each time, no history),
       # so it can be downloaded without signing in. Not a release.
       - name: Publish the test build to the test-builds branch
-        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/repro/')   # repro branches never replace the test build
+        # repro branches never replace the test build; nor does the 0.8.0 development branch, whose
+        # release-type APK would clash with the installed production 0.7.3 (the .dev build is used instead)
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/repro/') && github.ref_name != 'claude/watchlink-0.8.0' && github.ref_name != 'claude/android-0.8.0'
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           mkdir -p /tmp/tb && cp out/* /tmp/tb/

@@ -35,6 +35,9 @@ class ChecksWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             if (s.quakes.notifyNear || s.quakes.notifyMajor) notices += g.watch.checkQuakes(s)
             Notifier.post(applicationContext, notices, s.alerts.redAlarm)
             Widgets.updateAll(applicationContext)                     // the warning line on the widget
+            // 0.8.0: the watch shows the same warnings; sent only if they changed (no extra fetch)
+            if (s.watchLink.enabled) io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink.runNow(applicationContext,
+                io.github.shanebl030glitch.rbsbweather.watchlink.Reason.CHECKS)
             Result.success()
         } catch (e: Exception) {
             Log.w("RBSB-Weather", "Background check failed: ${e.javaClass.simpleName}")

@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.shanebl030glitch.rbsbweather"
         minSdk = 29                     // Android 10 and newer
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.7.3"
+        versionCode = 17                // 16 is the signed 0.7.2.1 rollback build, so 0.8.0 must be above it
+        versionName = "0.8.0"
     }
 
     signingConfigs {
@@ -32,6 +32,11 @@ android {
     buildTypes {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("test")
+            // 0.8.0: the development build is a separate app ("RBSB-Weather dev"), so it installs
+            // beside the production app without touching it. Same package name and test key as
+            // RBSB-Weather Watch's development build, which Wear OS needs to link the two.
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
         }
         getByName("release") {
             isMinifyEnabled = false
@@ -54,6 +59,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
+            // 0.8.0: where WatchPayloadExport writes the phone's payloads for the cross-device test
+            all { it.systemProperty("rbsb.payloadDir", layout.buildDirectory.dir("watch-payloads").get().asFile.absolutePath) }
         }
     }
 }
@@ -72,6 +79,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("androidx.work:work-runtime-ktx:2.10.1")         // background checks for warnings and quakes
+    implementation(project(":sync"))                                   // 0.8.0: the watch sync format (shared with the watch)
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")       // 0.8.0: the Wear OS Data Layer
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")          // the real org.json for JVM tests

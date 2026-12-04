@@ -26,6 +26,7 @@ data class Settings(
     val tempNotification: Boolean = false,                // the temperature in the status bar (0.6; the desktop's tray icon)
     val followLocation: Boolean = false,                  // 0.7: a 📍 My location place that follows the phone
     val widgetHere: Boolean = true,                       // 0.7: the widgets (and status bar) show 📍 My location
+    val watchLink: WatchLinkSettings = WatchLinkSettings(),   // 0.8: sending the weather to RBSB-Weather Watch
 ) {
     /** The phone's own location, when "Use my location" is on and it has been found. */
     fun here(): Place? = places.firstOrNull { it.current }
@@ -91,6 +92,7 @@ data class Settings(
         .put("temp_notification", tempNotification)
         .put("follow_location", followLocation)
         .put("widget_here", widgetHere)
+        .put("watch_link", watchLink.toJson())
 
     companion object {
         fun fromJson(text: String?): Settings {
@@ -126,7 +128,30 @@ data class Settings(
                 if (o.opt("update_check") is Boolean) o.getBoolean("update_check") else true,
                 if (o.opt("temp_notification") is Boolean) o.getBoolean("temp_notification") else false,
                 if (o.opt("follow_location") is Boolean) o.getBoolean("follow_location") else false,
-                if (o.opt("widget_here") is Boolean) o.getBoolean("widget_here") else true)
+                if (o.opt("widget_here") is Boolean) o.getBoolean("widget_here") else true,
+                WatchLinkSettings.fromJson(o.optJSONObject("watch_link")))
+        }
+    }
+}
+
+/**
+ * Settings → Galaxy Watch (0.8): whether the weather goes to RBSB-Weather Watch, and how often the
+ * phone refreshes it in the background while a watch with the app is connected (approved 5 Dec 2026:
+ * 30, 60 or 120 minutes; 60 by default).
+ */
+data class WatchLinkSettings(
+    val enabled: Boolean = true,
+    val intervalMinutes: Int = 60,
+) {
+    fun toJson(): JSONObject = JSONObject().put("enabled", enabled).put("interval", intervalMinutes)
+
+    companion object {
+        val INTERVALS = listOf(30, 60, 120)
+        fun fromJson(o: JSONObject?): WatchLinkSettings {
+            if (o == null) return WatchLinkSettings()
+            return WatchLinkSettings(
+                if (o.opt("enabled") is Boolean) o.getBoolean("enabled") else true,
+                o.optInt("interval", 60).takeIf { it in INTERVALS } ?: 60)
         }
     }
 }

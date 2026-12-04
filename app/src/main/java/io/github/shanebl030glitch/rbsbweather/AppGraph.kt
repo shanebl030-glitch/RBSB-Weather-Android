@@ -44,6 +44,10 @@ class AppGraph private constructor(context: Context) {
     val providers = ProviderManager(Http.default, PrefsKeys(context), ::settings)
     val repo = WeatherRepository({ providers.chain() }, ForecastCache(File(context.filesDir, "forecasts")),
         { settings().recovery })
+    init {
+        val appCtx = context.applicationContext
+        repo.onFetched = { fc -> io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink.onForecast(appCtx, fc) }   // 0.8.0
+    }
     /** Warnings and earthquakes, shared by the app and the background check. */
     val watch = Watch(File(context.filesDir, "watch"), AlertClient(Http.checks), QuakeClient(Http.checks))
     /** Update checks (0.6): GitHub's newest release, and when it was last asked. */

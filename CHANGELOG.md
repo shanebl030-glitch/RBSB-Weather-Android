@@ -4,6 +4,37 @@ Created By Shane BlackbuRn
 
 A separate app from RBSB-Weather for the desktop, with its own versions.
 
+## 0.8.0 – in development (branch `claude/watchlink-0.8.0`, not released)
+
+**Live weather on the Galaxy Watch.** Phase D, approved by Shane on 5 Dec 2026: the phone sends its weather to RBSB-Weather Watch over the Wear OS Data Layer, in the sync format approved in Stage 1. Nothing else in the phone app changes.
+
+### Added
+- **Settings → Galaxy Watch:** send the weather to the watch (on by default), its status (connected, last sent, any problem), **Send to watch now**, the background refresh (every 30 minutes, every hour by default, or every 2 hours), and what is sent.
+- **What is sent** (`watchlink/SnapshotBuilder.kt`): for the place the widgets show, the current weather, 48 hours and 10 days, wind, the warnings the phone shows (muted ones left out), sunrise and sunset, the Moon (from the phone's own Moon.kt, identical to the watch's), the place rounded to about 100 m, and the units, clock, animations and warning level.
+  - A real IANA time zone is always sent, never "auto" (My location under MET Norway): the forecast's zone, the place's, the phone's own when its offset matches, else a whole-hour zone. A forecast whose zone can't be known isn't sent.
+  - A value outside the format's ranges is sent as missing, never invented or clamped.
+- **When it is sent** (`watchlink/WatchSync.kt`):
+  - a new forecast for that place, changed warnings or changed settings: within seconds, only if something changed;
+  - the background refresh, only while a watch with the app is connected; with none, it does nothing and uses no network;
+  - the watch reconnecting: the latest weather is sent again, even with no new fetch;
+  - a refresh request from the watch: fetches at most once every 10 minutes, otherwise sends what the phone has;
+  - Send to watch now: fetches at most once a minute.
+- **The shared sync module** (`sync/`): an exact copy of RBSB-Weather Watch's, checked by CI against the watch repository, so the phone encodes with exactly the rules the watch decodes with. `SnapshotCodec.encode()` refuses anything the watch would reject.
+- **The development build** is a separate app, "RBSB-Weather dev" (package `…rbsbweather.dev`, version 0.8.0-dev, test key, the same identity as RBSB-Weather Watch's development build). It installs beside the production app without touching it. Its updater can't install or update the production app (a different package is refused).
+
+### Changed
+- **versionCode 17:** 16 is the signed 0.7.2.1 rollback build, so 0.8.0 must be above it to install over it.
+- `Version.NAME` now comes from the build (0.8.0, or 0.8.0-dev in the development build), so it can't disagree with the installed version again.
+- CI: the development branches don't replace the `test-builds` branch (their release-type APK would clash with the installed production 0.7.3).
+
+### Tests added
+- `SnapshotBuilderTest`: real Open-Meteo and MET Norway replies through the shared encoder and the watch's decoder unchanged; 48 hours from the current hour, days from today; the Sun and Moon equal the phone's own calculations; time zones never sent as "auto"; out-of-range values sent as missing; warnings as shown and shortened to the limits; the same weather keeps the same digest; settings mapping.
+- `WatchSyncTest`: battery (no watch, no Wear OS, turned off), the background interval, sequences the watch accepts as newer, reconnects, the watch's request limit, the manual limit, settings only when changed, changed warnings without a fetch, failed fetches, a refused write, and state across restarts (a damaged file starts afresh and the watch still accepts it).
+- `WatchLinkSettingsTest`: defaults, round trip, 0.7.3 settings without the section, bad values.
+- **Watch link workflow:** the sync module identical to the watch's; the phone's real payloads through RBSB-Weather Watch's real receiver on a Wear OS 6 emulator (432 px) and shown on the watch screen; the .dev app beside a 0.7.3 stand-in on a phone emulator, which must stay untouched. A Bluetooth-paired emulator test isn't possible in CI (it needs the companion app signed in to the Play Store); the paired test is on Shane's own phone and watch.
+
+Created By Shane BlackbuRn
+
 ## 0.7.3 – in development (branch `claude/android-astro-sky-0.7.3`, not released)
 
 The Sun and Moon where they really are. Shane found (30 Nov 2026, from his phone and widget) that the Sun and Moon looked astronomically wrong: the Sun lower-left and the Moon's lit side upper-right, both rising on the left. Investigation and proposal approved 2 Dec 2026. The same correction follows for the Galaxy Watch and the desktop (2.5.2). No other change.

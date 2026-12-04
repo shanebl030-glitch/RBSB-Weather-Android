@@ -1,0 +1,211 @@
+# 0.8.0: phone to watch. A true Bluetooth-paired test needs the Wear OS companion app signed in to the
+# Play Store on a phone emulator, which CI can't do (no Google account in CI), so this tests every part
+# it can with real code and real Google Play services:
+#  1. phone: the shared sync module is identical to RBSB-Weather Watch's; the phone's real sync engine
+#     makes the payloads from a real Open-Meteo reply; the .dev APK is built;
+#  2. Wear OS 6 emulator (432 px, like the SM-R950): those exact bytes, written with the phone's own
+#     DataLayerWrite, through RBSB-Weather Watch's real receiver, then shown on the watch screen;
+#  3. phone emulator: the .dev app beside a stand-in for production 0.7.3, which it must not touch.
+# The decisive paired test is on Shane's own Galaxy A22 and Watch6 Classic.
+# Created By Shane BlackbuRn
+name: Watch link
+
+on:
+  push:
+    branches: ["claude/watchlink-*", "claude/android-0.8*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WATCH_REPO: shanebl030-glitch/RBSB-Weather-Watch
+  WATCH_REF: claude/watch-installer
+
+jobs:
+  phone:
+    name: Phone side (shared module, payloads, .dev APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: "${{ env.WATCH_REPO }}", ref: "${{ env.WATCH_REF }}", path: watchrepo }
+      - name: The sync module is identical to the watch's
+        run: |
+          for d in src contract samples; do diff -r -x __pycache__ "sync/$d" "watchrepo/sync/$d"; done
+          diff sync/build.gradle.kts watchrepo/sync/build.gradle.kts
+          echo "SYNC MODULE: identical to $WATCH_REPO@$WATCH_REF ($(git -C watchrepo rev-parse --short HEAD))"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-4.14.1-sdk34 }
+      - name: Watch-link tests, the phone's payloads, the .dev APK
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests 'io.github.shanebl030glitch.rbsbweather.watchlink.*' :sync:test :app:assembleDebug
+      - name: Results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for x in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*watchlink*.xml")):
+              r = ET.parse(x).getroot()
+              print(f"{r.get('name').split('.')[-1]}: {r.get('tests')} run, {r.get('failures')} failed, {r.get('errors')} errors, {r.get('skipped')} skipped")
+              for tc in r.iter("testcase"):
+                  for bad in list(tc.findall("failure")) + list(tc.findall("error")):
+                      print("FAILURE", tc.get("name")); print("\n".join((bad.text or "").splitlines()[:40]))
+              for out in r.iter("system-out"):
+                  for line in (out.text or "").splitlines():
+                      if line.startswith("REPORT "): print(line)
+          PY
+          cat app/build/watch-payloads/expected.properties
+          ls -l app/build/watch-payloads
+          sha256sum app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: phone-payloads, path: app/build/watch-payloads, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        with: { name: phone-dev-apk, path: app/build/outputs/apk/debug/app-debug.apk, retention-days: 7 }
+
+  wear:
+    name: Wear OS 6 emulator, the watch's real receiver
+    needs: phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: "${{ env.WATCH_REPO }}", ref: "${{ env.WATCH_REF }}" }
+      - uses: actions/checkout@v4
+        with: { path: phone }
+      - uses: actions/download-artifact@v4
+        with: { name: phone-payloads, path: payloads }
+      - name: Put the phone's test and its write call into the watch's own tests
+        run: |
+          T=wear/src/androidTest/java/io/github/shanebl030glitch/rbsbweather
+          mkdir -p "$T/datalayer" "$T/watchlink"
+          cp phone/watchlink-device-test/PhonePayloadDeviceTest.kt "$T/datalayer/"
+          cp phone/app/src/main/java/io/github/shanebl030glitch/rbsbweather/watchlink/DataLayerWrite.kt "$T/watchlink/"
+          echo "watch at $(git rev-parse --short HEAD); phone at $(git -C phone rev-parse --short HEAD)"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: SDK
+        run: |
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK" --licenses > /dev/null || true
+          yes | "$SDK" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          { "$SDK" --list 2>/dev/null; "$SDK" --list --channel=3 2>/dev/null; } \
+            | grep -oE "system-images;android-36(\.[0-9]+)?;[a-z0-9_-]*wear[a-z0-9_-]*;x86_64" | sort -u > imgs.txt
+          IMG=$(head -1 imgs.txt); [ -n "$IMG" ] || { echo "no Wear OS 6 image"; exit 1; }
+          echo "IMG=$IMG" >> "$GITHUB_ENV"; echo "Using $IMG"
+          CH=""; "$SDK" --list 2>/dev/null | grep -q "$IMG" || CH="--channel=3"
+          yes | "$SDK" $CH "emulator" "platform-tools" "$IMG" > /dev/null
+      - name: Build the watch app and its tests
+        run: ./gradlew --no-daemon :wear:assembleDebug :wear:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Create the watch emulator (432 px rotary, like the SM-R950)
+        run: |
+          AVDM="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"; mkdir -p "$ANDROID_AVD_HOME"
+          DEV=$("$AVDM" list device -c | grep -m1 -i "wearos_large_round" || "$AVDM" list device -c | grep -m1 -i round)
+          echo no | "$AVDM" create avd -n watch -k "$IMG" -d "$DEV" --force
+          CFG="$ANDROID_AVD_HOME/watch.avd/config.ini"
+          sed -i '/^hw.lcd.width/d;/^hw.lcd.height/d;/^hw.lcd.density/d;/^hw.rotaryInput/d;/^hw.ramSize/d' "$CFG"
+          printf 'hw.lcd.width=432\nhw.lcd.height=432\nhw.lcd.density=320\nhw.rotaryInput=yes\nhw.ramSize=2048\n' >> "$CFG"
+      - name: Boot; the phone's bytes through the watch's receiver; the watch screen
+        run: |
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$HOME/.android"; [ -f "$HOME/.android/adbkey" ] || adb keygen "$HOME/.android/adbkey"
+          export ADB_VENDOR_KEYS="$HOME/.android/adbkey"; adb kill-server || true; adb start-server
+          emulator -avd watch -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
+          for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done
+          [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || { tail -40 emulator.log; echo "did not boot"; exit 1; }
+          sleep 45
+          PKG=io.github.shanebl030glitch.rbsbweather.dev
+          adb install -r wear/build/outputs/apk/debug/wear-debug.apk | tail -1
+          adb install -r -t wear/build/outputs/apk/androidTest/debug/wear-debug-androidTest.apk | tail -1
+          adb shell mkdir -p /data/local/tmp/rbsb-phone
+          adb push payloads/. /data/local/tmp/rbsb-phone/ > /dev/null
+          adb shell chmod 755 /data/local/tmp/rbsb-phone; adb shell chmod 644 '/data/local/tmp/rbsb-phone/*'
+          adb shell am instrument -w -r -e class io.github.shanebl030glitch.rbsbweather.datalayer.PhonePayloadDeviceTest \
+            $PKG.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
+          adb exec-out run-as $PKG cat files/datalayer/phone-results.txt 2>/dev/null | sed 's/^/WATCH /' || true
+          FAIL=0
+          if grep -q "OK (1 test)" instrument.txt; then echo "WATCHLINK RECEIVE: PASS"; else tail -60 instrument.txt; echo "WATCHLINK RECEIVE: FAIL"; FAIL=1; fi
+          # the watch screen with the phone's weather
+          adb shell am start -n $PKG/io.github.shanebl030glitch.rbsbweather.MainActivity > /dev/null; sleep 10
+          adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml > /dev/null 2>&1 || true
+          python3 - <<'PY' || FAIL=1
+          import re, sys
+          t = open("ui.xml", encoding="utf-8").read() if __import__("os").path.exists("ui.xml") else ""
+          texts = [x for x in re.findall(r'text="([^"]+)"', t)]
+          print("WATCH SCREEN:", " | ".join(texts[:14]))
+          sys.exit(0 if any("Auckland" in x for x in texts) and not any("SAMPLE" in x for x in texts) else 1)
+          PY
+          [ $FAIL = 0 ] && echo "WATCHLINK WEAR: PASS (the phone's weather shown on the watch)" || { echo "WATCHLINK WEAR: FAIL"; exit 1; }
+
+  phone-emulator:
+    name: Phone emulator, the .dev app beside a 0.7.3 stand-in
+    needs: phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        with: { name: phone-dev-apk, path: dev }
+      - name: Build a stand-in for the production app (0.7.3 from main, test key, production package name)
+        run: |
+          git worktree add ../standin origin/main
+          (cd ../standin && ./gradlew --no-daemon -q assembleRelease)
+          cp ../standin/app/build/outputs/apk/release/app-release.apk standin-0.7.3.apk
+          ls -l standin-0.7.3.apk dev/
+      - name: SDK
+        run: |
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK" --licenses > /dev/null || true
+          yes | "$SDK" "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install both; the stand-in must be untouched
+        run: |
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          AVDM="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"; mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$AVDM" create avd -n phone -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force
+          emulator -avd phone -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
+          for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done
+          [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || { tail -40 emulator.log; exit 1; }
+          sleep 30
+          PROD=io.github.shanebl030glitch.rbsbweather; DEV=$PROD.dev
+          info() { adb shell dumpsys package "$1" | tr -d '\r' | grep -E "^ *(versionName|versionCode|firstInstallTime|lastUpdateTime)=" | sed 's/^ *//' | sort; }
+          adb install standin-0.7.3.apk | tail -1
+          adb shell am start -n $PROD/.MainActivity > /dev/null; sleep 12          # it makes its own settings
+          adb shell am force-stop $PROD
+          BEFORE=$(info $PROD); echo "STAND-IN BEFORE:"; echo "$BEFORE"
+          adb logcat -c
+          adb install dev/app-debug.apk | tail -1
+          adb shell pm list packages | grep rbsbweather
+          adb shell am start -n $DEV/io.github.shanebl030glitch.rbsbweather.MainActivity > /dev/null
+          sleep 40                                                                    # first start, scheduling, the first background run
+          AFTER=$(info $PROD); echo "STAND-IN AFTER:"; echo "$AFTER"
+          echo "DEV: $(info $DEV | tr '\n' ' ')"
+          FAIL=0
+          [ "$BEFORE" = "$AFTER" ] && echo "PRODUCTION STAND-IN: untouched (same version and install times)" || { echo "PRODUCTION STAND-IN: CHANGED"; FAIL=1; }
+          adb shell pidof $DEV > /dev/null && echo "DEV APP: running" || { echo "DEV APP: not running"; FAIL=1; }
+          if adb logcat -d | grep -A8 "FATAL EXCEPTION" | grep -q "$DEV"; then adb logcat -d | grep -A20 "FATAL EXCEPTION"; echo "DEV APP: CRASHED"; FAIL=1; else echo "DEV APP: no crash"; fi
+          echo "WATCH LINK LOG:"; adb logcat -d -s RBSBWatchLink:I | tail -10
+          adb shell am start -n $PROD/.MainActivity > /dev/null; sleep 8
+          adb shell pidof $PROD > /dev/null && echo "PRODUCTION STAND-IN: still opens" || { echo "PRODUCTION STAND-IN: doesn't open"; FAIL=1; }
+          [ $FAIL = 0 ] && echo "WATCHLINK PHONE: PASS" || { echo "WATCHLINK PHONE: FAIL"; exit 1; }

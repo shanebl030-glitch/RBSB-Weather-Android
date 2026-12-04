@@ -30,7 +30,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         providers = graph.providers, onForecast = { Widgets.updateAll(app) }, watch = graph.watch,
         notify = { notices, s -> Notifier.post(app, notices, s.alerts.redAlarm); Widgets.updateAll(app) },
         onTempNotification = { Widgets.updateTempNotification(app) },     // built on the widget thread; its text drawn by MainThreadText
-        onWidgetPlace = { Widgets.updateAll(app) })
+        onWidgetPlace = { Widgets.updateAll(app) },
+        onSettingsSaved = { s -> io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink.onSettings(app, s) })
 
     init {
         graph.liveSettings = { model.settingsNow }
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
         io.github.shanebl030glitch.rbsbweather.ui.earth.EarthRender.init(applicationContext.assets)
         Notifier.channels(this)
         ChecksWorker.schedule(this)
+        io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink.schedule(this, AppGraph.get(this).settings())   // 0.8.0
         askForNotifications()
         handle(intent)
         val crash = CrashLog.pending(this)
