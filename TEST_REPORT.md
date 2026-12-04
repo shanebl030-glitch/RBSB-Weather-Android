@@ -2,6 +2,25 @@
 
 Created By Shane BlackbuRn
 
+## 0.8.0-dev: live weather to the Galaxy Watch (5 Dec 2026, not released)
+
+Branch `claude/android-0.8.0` (= `claude/watchlink-0.8.0`), commit 34a4302. Development build "RBSB-Weather dev" (`…rbsbweather.dev`, versionCode 17, test key).
+
+| Check | Result |
+|---|---|
+| Build and test (run 47408307424) | **277 of 277 tests passed** (246 before, plus 31 new watch-link tests) |
+| Shared sync module | identical to RBSB-Weather Watch's (`claude/watch-installer`, 7f053fa); its own tests passed |
+| Watch link, phone side | the phone's real sync engine produced the payload from a real Open-Meteo reply: 1,635 bytes compressed, 48 hours, 7 days, 2 warnings |
+| Watch link, Wear OS 6 emulator (432 px), real Google Play services | the phone's exact bytes, written with the phone's own `DataLayerWrite`, reached RBSB-Weather Watch 0.1.3-dev's real listener in about 100 ms; saved unchanged; °F settings applied; a repeat changed nothing; the watch screen showed "Auckland · 62° · Partly cloudy · Updated 5 min ago" |
+| Watch link, phone emulator (Android 14, Google APIs) | the .dev app installed beside a 0.7.3 stand-in (production package, test key); the stand-in's version and install times unchanged; it opened and kept running exactly as before the .dev app existed; the .dev app ran without a crash and its background sync ran ("No place to send yet") |
+| Lint, emulator walk-through, widget check | passed |
+| Stability audit (run 47408307499): Android 10, 12 and 15, the tablet | passed |
+| Stability audit: 5" phone (Nexus 5) | first attempt inconclusive (the emulator stopped responding before the 4th random-use round; no app crash, ANR or memory warning first, the same fault as in 0.7.3); **re-run passed**: no crash, no ANR, all checks passed |
+| Stability audit: Android 14 | first attempt inconclusive in the same way (app memory 298 MB, 1.4 GB free; 0.7.3 used up to 344 MB on the same test and passed); **re-run still running when the build was delivered: result to follow, not counted as passed** |
+| Not testable in CI | a Bluetooth-paired phone and watch (needs the Wear OS companion app signed in to the Play Store). The paired test is on Shane's Galaxy A22 and SM-R950. |
+
+APKs delivered for testing (from Watch link run 47403255929, the same app code): `rbsb-weather-android_0.8.0-dev_debug.apk` SHA-256 978773b0…ac4930; `rbsb-weather-watch_0.1.3-dev_debug.apk` SHA-256 1d56614d…dc1789. Both `…rbsbweather.dev`, certificate a9618b32 (test key).
+
 | Item | Result |
 |---|---|
 | Version | 0.7.3 (release candidate, not released; 0.7.2 released 27 Nov) |
