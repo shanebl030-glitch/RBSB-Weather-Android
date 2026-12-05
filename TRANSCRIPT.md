@@ -694,3 +694,14 @@ Raised at once: a Bluetooth-paired emulator test needs the Wear OS companion app
 Found while building: the watch already marks weather at 45 minutes, 3 hours and 12 hours; versionCode 16 is taken by the 0.7.2.1 rollback, so 0.8.0 is 17; the development branches must not replace `test-builds`.
 
 Created By Shane BlackbuRn
+
+## 5 Dec 2026 (16:05): updates while the phone is locked
+
+Shane: when he opens or unlocks the phone, the widget takes a long time to update. It should update while the phone is locked too, so the watch keeps getting new weather. He asked for an investigation and an upgraded build. The watch scrolling work is on hold.
+
+Found in the code: no background work fetched the weather reliably while the phone slept. The widget's 30-minute update downloaded after reporting itself done, so it was cut off and blocked from the network in Doze. The 15-minute check only read the saved forecast. The watch link's hourly fetch didn't redraw the widget. Background redraws were delayed past the end of the work, when Android may freeze the process.
+
+Done (0.8.1, branch `claude/android-0.8.1`): an allow-while-idle alarm and an expedited job fetch the widget's place at the refresh setting while locked. Widgets and the status-bar temperature are redrawn before background work ends. The 15-minute check is a refresh backstop. Settings shows whether battery optimisation limits it, with a button to allow it. Covered by unit tests and an emulator test (locked, deep Doze, Android 13 and 14, app active and "rare").
+
+Created By Shane BlackbuRn
+

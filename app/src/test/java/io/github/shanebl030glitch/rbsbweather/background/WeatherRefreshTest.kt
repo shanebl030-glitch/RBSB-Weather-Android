@@ -51,12 +51,18 @@ class WeatherRefreshTest {
     private fun saveForecast(f: Forecast) = ForecastCache(File(app.filesDir, "forecasts")).save(f)
 
     @Before fun setUp() {
+        // AppGraph is one object per process; Robolectric gives every test a new app with new folders,
+        // so start each test with a graph built on this test's app (its forecast cache and settings)
+        AppGraph::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
         WorkManagerTestInitHelper.initializeTestWorkManager(app,
             Configuration.Builder().setExecutor(SynchronousExecutor()).setMinimumLoggingLevel(android.util.Log.DEBUG).build())
         File(app.filesDir, "forecasts").deleteRecursively()
         File(app.filesDir, "refresh-log.txt").delete()
     }
-    @After fun tearDown() { settings(Settings()) }
+    @After fun tearDown() {
+        settings(Settings())
+        AppGraph::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+    }
 
     /** Robolectric's alarm record: a getter in newer versions, a field in older ones. */
     private fun prop(o: Any, getter: String, field: String): Any? =

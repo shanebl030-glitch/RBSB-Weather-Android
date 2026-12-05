@@ -4,6 +4,33 @@ Created By Shane BlackbuRn
 
 A separate app from RBSB-Weather for the desktop, with its own versions.
 
+## 0.8.1 – in development (branch `claude/android-0.8.1`, not released)
+
+**The weather updates while the phone is locked.** Shane, 5 Dec 2026: the widget took a long time to update after unlocking, and the watch should get new weather while the phone is locked.
+
+### Found (from the code)
+- Nothing fetched the weather reliably while the phone slept. The widget's own 30-minute update downloaded the weather *after* reporting itself done. Android cuts that off, and blocks it from the network, when the phone is idle (Doze).
+- The 15-minute background check only read the saved forecast.
+- The watch link's hourly background fetch didn't redraw the widget or the status-bar temperature.
+- A widget redraw from background work waited 1.2 seconds after the work ended. Android can freeze the app's process by then, so the redraw could wait until the phone was unlocked.
+
+### Changed
+- **Background refresh while locked** (`background/WeatherRefresh.kt`). An "allow while idle" alarm wakes the app when the widget's place is due, at the **Refresh the weather** setting ("Only when I pull down": hourly, as the widget always did). It starts an expedited job (Android 12+), which Android runs at once, with network access, even in Doze. On Android 10 and 11 it is an ordinary job, which runs in Doze's next maintenance window. The job fetches, redraws the widgets and the status-bar temperature before ending, hands the forecast to the watch link, and sets the next alarm. One place, at most once per interval.
+- **The 15-minute check** also refreshes the weather when it's due (a backstop), so warnings are checked against the new forecast.
+- **The widget's own update** starts the job instead of downloading inside its broadcast.
+- **Background redraws finish before the work ends** (`Widgets.updateAllNow`). That covers the 15-minute check, a moved 📍 My location, and a fetch for the watch.
+- **A fetch for the watch** now redraws the widget and the status-bar temperature.
+- **The alarm is set again** after a restart or an app update.
+- **Settings → Updates while the phone is locked** shows whether battery optimisation limits background updates, with **Allow updates while locked** (Android asks you to confirm), Samsung's Unrestricted setting, and the last background refreshes.
+- New permissions: `RECEIVE_BOOT_COMPLETED`, and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (used only when you tap the button).
+- versionCode 18, version 0.8.1 (`.dev` build "RBSB-Weather dev"; production 0.7.3 untouched).
+
+### Tests
+- `WeatherRefreshTest` covers the interval, when the weather is due, the alarm (allow-while-idle, one at a time, cancelled without a place, set again after a restart or update), the job's network constraint, a fetch only when due with the redraw before returning, the widget starting the job, and the log.
+- **Locked-phone emulator test** (`scripts/emulator/locked-refresh.sh`, `refresh.yml`, Android 13 and 14): the phone locked and forced into deep Doze with the forecast made 3 hours old, then the widget read straight after unlocking. It runs twice: with the app active, then with the app in the "rare" standby bucket.
+
+Created By Shane BlackbuRn
+
 ## 0.8.0 – in development (branch `claude/watchlink-0.8.0`, not released)
 
 **Live weather on the Galaxy Watch.** Phase D, approved by Shane on 5 Dec 2026: the phone sends its weather to RBSB-Weather Watch over the Wear OS Data Layer, in the sync format approved in Stage 1. Nothing else in the phone app changes.

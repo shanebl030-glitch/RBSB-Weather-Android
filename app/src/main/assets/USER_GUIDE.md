@@ -51,6 +51,8 @@ The tabs along the bottom: **Forecast**, **Moon**, **Earth**, **Wind** and **War
 * When the app starts, every saved place updates: the one on screen first, then the others 1½ seconds apart. A place updated in the last 2 minutes is skipped.
 * If an update fails, it's tried again after 30 seconds, then 1 and 2 minutes, then every 5 minutes until it works (while automatic refresh is on).
 * The weather updates by itself when it's older than your refresh setting (30 minutes unless you change it), while the app is open and when you come back to it.
+* **While the phone is locked** (0.8.1), the weather for your widget's place (also the watch's place) still updates when it's older than your refresh setting ("Only when I pull down": every hour), so the widget, the status-bar temperature and the watch are already up to date when you look. It uses one download per refresh interval, the same as with the app open.
+* **Settings → Updates while the phone is locked** says whether Android limits this. If it says **Limited by battery optimisation**, tap **Allow updates while locked** and confirm. On Samsung phones you can also choose Settings → Apps → RBSB-Weather → Battery → **Unrestricted**, and check the app isn't under Battery → Background usage limits → **Sleeping apps**. The card also lists the last background refreshes.
 * The last forecast for every place is kept on your phone, so it shows even without internet. It says **saved copy** and how old it is.
 
 ## Where the weather comes from
@@ -139,14 +141,14 @@ The **Wind** tab shows the world's weather on a globe, from NOAA's Global Foreca
 * The widget shows the same animated sky as the app, with the place and the provider under it, **↻** and the time of the last update (amber, with how long ago, when the weather is getting old), the temperature, conditions, and high and low. When there's room it also shows the mini forecast.
 * **Resize it** (touch and hold it, then drag the edges): bigger widgets show more forecast days.
 * **About the animation:** Android doesn't let widgets run live animation the way a desktop can. RBSB-Weather draws a few seconds of the sky and the widget loops them. It's redrawn every time the weather updates, so the Sun and Moon move on. If your phone's launcher won't take that many pictures, the widget shows a still picture instead. Turning off **Animated sky** in Settings also makes the widget still.
-* The widgets show the place you last looked at in the app, or 📍 My location if you use it (see **📍 My location**). They update when the app does, and by themselves about every 30 minutes when the weather is older than your refresh setting. Tap a widget to open the app.
+* The widgets show the place you last looked at in the app, or 📍 My location if you use it (see **📍 My location**). They update when the app does, and in the background whenever the weather is older than your refresh setting, also while the phone is locked (see **Refreshing**). Tap a widget to open the app.
 
 ## Galaxy Watch
 
 RBSB-Weather Watch on a Galaxy Watch (or another Wear OS watch) shows this phone's weather. The watch needs no weather service or key of its own: the phone fetches the weather and sends it. Set it up in Menu (⋮) → **Settings** → **Galaxy Watch**.
 
 * **Send the weather to my watch:** on by default. The watch gets the place your widgets show (📍 My location if you use it there), with the current weather, 48 hours and 7 days of forecast, wind, the warnings you see in the app (muted ones are left out), sunrise and sunset, the Moon, and your units and clock.
-* **How it stays up to date:** whenever the phone gets new weather for that place (in the app, a widget or the background check), or the warnings change, it is sent within seconds. While a watch with the app is connected, the phone also refreshes in the background **every 30 minutes, every hour (the default) or every 2 hours**. With no watch connected, the background refresh does nothing and uses no data, and weather the watch already has is never sent again.
+* **How it stays up to date:** whenever the phone gets new weather for that place (in the app, a widget or the background check), or the warnings change, it is sent within seconds. While a watch with the app is connected, the phone also refreshes in the background **every 30 minutes, every hour (the default) or every 2 hours**, and the phone's own background refresh (see **Refreshing**) sends new weather too, also while the phone is locked. With no watch connected, the background refresh does nothing and uses no data, and weather the watch already has is never sent again.
 * **When the watch reconnects** (back in Bluetooth range, or turned on), it is sent the latest weather straight away.
 * **Send to watch now:** fetches fresh weather (at most once a minute) and sends it. Opening the app on the watch with weather over 45 minutes old also asks the phone for fresh weather (at most once every 10 minutes).
 * **On the watch:** the weather is marked as ageing after 45 minutes, outdated after 3 hours, and clearly old after 12 hours.
