@@ -265,7 +265,7 @@ fun BackgroundUpdatesCard() {
             Text("Updates while the phone is locked", fontWeight = FontWeight.Bold)
             if (free) {
                 Text("Allowed: the widget, the status-bar temperature and the Galaxy Watch get new weather in the background, " +
-                    "at the refresh setting above.", fontSize = 13.sp)
+                    "at the refresh setting above, timed exactly (0.8.2).", fontSize = 13.sp)
             } else {
                 Text("Limited by battery optimisation: Android may hold the refresh back while the phone lies still, so the widget " +
                     "and the watch can show older weather until you unlock the phone.", fontSize = 13.sp)

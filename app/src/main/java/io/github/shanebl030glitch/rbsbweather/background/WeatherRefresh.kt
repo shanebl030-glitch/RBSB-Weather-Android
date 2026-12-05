@@ -34,6 +34,11 @@
 // - the refresh log separates each step, to the second: scheduled, alarm fired, refresh started,
 //   weather provider OK or failed, saved on the phone, widget updated, handed to the watch. The
 //   phone can't see whether the watch received the weather: the watch's "Updated … ago" shows that.
+// - measured on emulators in deep Doze (5 Dec 2026): Android held the ordinary "allow while idle" alarm
+//   back by 5 to 11 minutes, even with battery Unrestricted. Apps that the user has exempted from
+//   battery optimisation ("Unrestricted", or this app's Allow button) may set EXACT allow-while-idle
+//   alarms without any extra permission (Android's rules for exact alarms), so then the refresh alarm
+//   is exact; otherwise it stays inexact, as before. No new permission.
 // Created By Shane BlackbuRn
 package io.github.shanebl030glitch.rbsbweather.background
 
@@ -147,17 +152,36 @@ object WeatherRefresh {
             val watch = watchConnected(app)
             val interval = intervalMs(s, watch)
             val delay = delayOverrideMs ?: delayMs(s, g.repo.cached(place), System.currentTimeMillis(), watch, failures(app))
-            am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay, alarmIntent(app))
+            val exact = setAlarm(app, am, SystemClock.elapsedRealtime() + delay)
             val at = System.currentTimeMillis() + delay
             if (kotlin.math.abs(at - nextAt(app)) > 60_000L) {
                 prefs(app).edit().putLong("nextAt", at).apply()
                 log(app, "scheduled: next refresh about ${clock(at)} (in ${(delay + 30_000) / 60_000} min; every ${interval / 60_000} min" +
-                    (if (watch && s.watchLink.enabled) ", watch connected" else "") + ")")
+                    (if (watch && s.watchLink.enabled) ", watch connected" else "") +
+                    (if (exact) "; exact: battery Unrestricted" else "; Android may delay it: battery optimised") + ")")
             }
             delay
         } catch (e: Exception) {
             Log.w(TAG, "Couldn't set the refresh alarm: ${e.javaClass.simpleName}"); null
         }
+    }
+
+    /**
+     * Set the refresh alarm; returns true if it's exact. Exact only when the app is exempt from battery
+     * optimisation (the user's choice; Android then allows exact allow-while-idle alarms without a
+     * permission); if Android refuses anyway, the ordinary inexact alarm.
+     */
+    private fun setAlarm(app: Context, am: AlarmManager, atElapsed: Long): Boolean {
+        if (unrestricted(app)) {
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsed, alarmIntent(app))
+                return true
+            } catch (e: SecurityException) {
+                Log.i(TAG, "Exact alarm refused: the ordinary one instead")
+            }
+        }
+        am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsed, alarmIntent(app))
+        return false
     }
 
     /** Start the refresh job now: expedited on Android 12+ (runs in Doze with network), ordinary before. */

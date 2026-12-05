@@ -167,11 +167,16 @@ jobs, cur, failed, alarms, scheduled = [], None, [], [], []
 for tm, what in ev:
     if what.startswith("scheduled: next refresh about"):
         m = re.search(r"about (\d\d:\d\d:\d\d)", what); scheduled.append((tm, m.group(1) if m else "?"))
-    if what.startswith("alarm fired"): alarms.append(tm); cur = {"alarm": tm}
+    if what.startswith("alarm fired"):
+        alarms.append(tm)
+        if cur is None or "start" not in cur: cur = {"alarm": tm}   # inside a running refresh, it belongs to the next one
+        else: cur["late_alarm"] = tm
     elif what.startswith("refresh started"):
+        if cur is not None and "start" in cur: cur = {}
         cur = (cur or {}); cur["start"] = tm; cur["trigger"] = what.split("[")[-1].rstrip("]")
     elif what.startswith("weather provider: OK") and cur is not None: cur["ok"] = tm
     elif what.startswith("weather provider: FAILED"): failed.append((tm, what[25:110])); cur = None
+    elif what.startswith("background refresh: not due"): cur = None
     elif what.startswith("saved on the phone: weather from") and cur is not None: cur["saved"] = tm
     elif what.startswith("watch: ") and cur is not None: cur["watch"] = tm; cur["watch_text"] = what
     elif what.startswith("widget: ") and cur is not None: cur["widget"] = tm

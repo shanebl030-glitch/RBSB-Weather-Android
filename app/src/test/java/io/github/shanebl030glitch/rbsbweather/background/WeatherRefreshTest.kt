@@ -233,6 +233,25 @@ class WeatherRefreshTest {
         assertFalse(WeatherRefresh.due(s, fc(now - 14 * min), now, watchConnected = false))
     }
 
+    @Test fun theAlarmIsExactOnlyWhenTheBatteryIsUnrestricted() {
+        val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 15))
+        saveForecast(fc(System.currentTimeMillis()))
+        WeatherRefresh.schedule(app)                                                     // optimised (the default): inexact
+        assertTrue(WeatherRefresh.lastLines(app, 1).single().contains("Android may delay it: battery optimised"))
+        assertEquals(1, shadowOf(am).scheduledAlarms.size)
+        // "Unrestricted": exempt from battery optimisation, so an exact allow-while-idle alarm, with no extra permission
+        val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        shadowOf(pm).setIgnoringBatteryOptimizations(app.packageName, true)
+        try { org.robolectric.shadows.ShadowAlarmManager::class.java.getMethod("setCanScheduleExactAlarms", Boolean::class.javaPrimitiveType).invoke(null, true) } catch (e: NoSuchMethodException) { }
+        app.getSharedPreferences("rbsb-refresh", Context.MODE_PRIVATE).edit().clear().commit()  // log the new kind of alarm
+        WeatherRefresh.schedule(app)
+        assertTrue(WeatherRefresh.lastLines(app, 1).single(), WeatherRefresh.lastLines(app, 1).single().contains("exact: battery Unrestricted"))
+        val alarm = shadowOf(am).nextScheduledAlarm!!
+        assertEquals(true, prop(alarm, "isAllowWhileIdle", "allowWhileIdle"))
+        assertEquals(1, shadowOf(am).scheduledAlarms.size)                              // replaced, not added
+    }
+
     @Test fun theNextRefreshIsLoggedOnlyWhenItsTimeMoves() {
         settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 15))
         saveForecast(fc(System.currentTimeMillis()))
