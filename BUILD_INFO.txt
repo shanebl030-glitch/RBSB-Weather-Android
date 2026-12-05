@@ -1,0 +1,5 @@
+RBSB-Weather for Android 0.8.3 (test build)
+Branch: claude/android-0.8.3
+Commit: 4af073432ae889a3e47bc6842035745ba0196b96
+Built: 2026-12-05T23:42:19Z by GitHub Actions run 47583405205
+Created By Shane BlackbuRn
