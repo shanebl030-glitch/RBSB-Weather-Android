@@ -15,7 +15,7 @@ Branch `claude/android-0.8.1`; app code as of 1b98f50 (later commits change only
 | Widget text in the locked-phone test | Placeholder before and after locking. **0.8.0-dev showed the same** in the same steps (run 47476243871 baseline), so it's how the test places the widget, not 0.8.1. The widget redraw isn't verified on an emulator; the real check is Shane's phone |
 | Widget check (run 47474529087) | Passed: no flicker; taps with the app closed, in the background or backed out of; playback clean |
 | Watch link, emulator walk-through | Passed |
-| Stability audit (run 47474529036) | **Still running when delivered: result to follow, not counted as passed** |
+| Stability audit (run 47474529036) | Lint passed. **5" Nexus 5: FAILED one check**: "memory still growing after a trim" (PSS held after a trim: 85 MB at the start, then 171, 150 and 173 MB at rounds 6, 12 and 18; it fell 20 MB and rose 22 MB). Every other audit check on that device passed: no crash or ANR, places kept, offline and online, no wake locks, location requests closed. The app shows 4 alarms (0.8.1 adds one). This job didn't pass for 0.7.3 either, and failed once before passing on a re-run for 0.8.0. **Recorded as not passed.** Android 10, 12, 14 and 15 and the tablet were still running when this was written |
 | Shane's A22 (Samsung battery management, a real locked period) | **Not yet tested** |
 
 ## 0.8.0-dev: live weather to the Galaxy Watch (5 Dec 2026, not released)
