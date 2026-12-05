@@ -709,3 +709,13 @@ Results (5 Dec, about 17:20): all tests pass (286), and the emulators fetched th
 
 Created By Shane BlackbuRn
 
+
+## 5 Dec 2026 (17:30 to 18:10): new session; stability audit completed and analysed
+
+A new session continued from the handover package v1.0. Shane approved: complete the stability audit, rerun failed jobs once, analyse and compare, update the test reports, documentation-only commits, and handover v1.1. He asked that a rerun passing should not count as proof, and that the Nexus 5 memory failure be investigated properly. At 17:51 he questioned spending time on an emulator-specific problem; after the explanation he approved stopping the Nexus 5 investigation and **not** rerunning (17:58).
+
+Result of run 47474529036: lint, Android 10, 12 and 14 and the tablet passed (the first conclusive Android 14 result since 0.8.0). Android 15 and the Nexus 5 did not pass one check, memory still growing after a trim. Both readings fell 21-27 MB within seconds of being taken, neither job grew steadily, no screens were leaked, and the 0.8.1 changes aren't on the path the check uses; compared with 0.8.0 on the same jobs, 0.8.1's memory is the same or lower except the Nexus 5 (+7 MB) and the tablet, both inside run-to-run variation. Recorded as not passed, interpreted as a measurement artefact; a better-settled reading and a test phone closer to the A22 are proposed for approval. The earlier Nexus 5 failures (0.7.3, the rollback, 0.8.0's first attempt) were the emulator freezing, not memory.
+
+Documentation only: no app code, no test scripts, no builds or reruns (this commit skips CI). Shane tests 0.8.1-dev on his A22 next.
+
+Created By Shane BlackbuRn

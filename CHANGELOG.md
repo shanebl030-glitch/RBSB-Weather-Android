@@ -31,6 +31,7 @@ A separate app from RBSB-Weather for the desktop, with its own versions.
 - **Locked-phone emulator test** (`scripts/emulator/locked-refresh.sh`, `refresh.yml`, Android 13 and 14): the phone locked and forced into deep Doze with the forecast made 3 hours old, then the widget read straight after unlocking. It runs twice: with the app active, then with the app in the "rare" standby bucket.
 
 Created By Shane BlackbuRn
+- Stability audit (run 47474529036): lint, Android 10, 12 and 14 and the tablet passed; Android 15 and the 5" Nexus 5 did not pass the memory-after-trim check only (no crash or ANR). Analysed as a measurement artefact of the check, not a leak; recorded as not passed for Shane's acceptance. Details in TEST_REPORT.md.
 
 ## 0.8.0 – in development (branch `claude/watchlink-0.8.0`, not released)
 
