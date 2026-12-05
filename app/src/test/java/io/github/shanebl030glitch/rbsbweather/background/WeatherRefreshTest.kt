@@ -58,6 +58,7 @@ class WeatherRefreshTest {
             Configuration.Builder().setExecutor(SynchronousExecutor()).setMinimumLoggingLevel(android.util.Log.DEBUG).build())
         File(app.filesDir, "forecasts").deleteRecursively()
         File(app.filesDir, "refresh-log.txt").delete()
+        app.getSharedPreferences("rbsb-refresh", Context.MODE_PRIVATE).edit().clear().commit()
     }
     @After fun tearDown() {
         settings(Settings())
@@ -156,27 +157,90 @@ class WeatherRefreshTest {
     @Test fun refreshIfDueFetchesOnlyWhenDueAndRedrawsTheWidgetsBeforeReturning() {
         settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 30))
         val now = System.currentTimeMillis()
-        var fetched = 0; var redrawn = 0
-        val fetch = { p: io.github.shanebl030glitch.rbsbweather.data.Place -> fetched++; fc(now).also { saveForecast(it) } }
-        val redraw = { _: Context -> redrawn++; Unit }
+        var fetched = 0; var redrawn = 0; var handed = 0
+        val order = mutableListOf<String>()
+        val fetch = { p: io.github.shanebl030glitch.rbsbweather.data.Place -> fetched++; order += "fetch"; fc(now).also { saveForecast(it) } }
+        val redraw = { _: Context -> redrawn++; order += "widget"; Unit }
+        val handOff = { _: Context -> handed++; order += "watch"; "handed to Wear OS (test)" }
 
         saveForecast(fc(now - 10 * min))
-        assertTrue(WeatherRefresh.refreshIfDue(app, fetch, { now }, redraw).startsWith("not due"))
-        assertEquals(0, fetched); assertEquals(0, redrawn)
+        assertTrue(WeatherRefresh.refreshIfDue(app, fetch, { now }, redraw, handOff = handOff).startsWith("not due"))
+        assertEquals(0, fetched); assertEquals(0, redrawn); assertEquals(0, handed)
 
         saveForecast(fc(now - 45 * min))
-        assertEquals("fetched", WeatherRefresh.refreshIfDue(app, fetch, { now }, redraw))
+        assertEquals("fetched", WeatherRefresh.refreshIfDue(app, fetch, { now }, redraw, handOff = handOff))
         assertEquals(1, fetched); assertEquals(1, redrawn)
-        assertTrue(WeatherRefresh.refreshIfDue(app, fetch, { now }, redraw).startsWith("not due"))   // now fresh
-        assertEquals(1, fetched)
+        // 0.8.2: the watch gets the new weather in the same call, straight after it's saved, before returning
+        assertEquals(1, handed)
+        assertEquals(listOf("fetch", "watch", "widget"), order)
+        assertTrue(WeatherRefresh.refreshIfDue(app, fetch, { now }, redraw, handOff = handOff).startsWith("not due"))   // now fresh
+        assertEquals(1, fetched); assertEquals(1, handed)
 
         saveForecast(fc(now - 45 * min))
-        val failed = WeatherRefresh.refreshIfDue(app, { throw RuntimeException("offline") }, { now }, redraw)
+        val failed = WeatherRefresh.refreshIfDue(app, { throw RuntimeException("offline") }, { now }, redraw, handOff = handOff)
         assertEquals("fetch failed: offline", failed)
-        assertEquals(1, redrawn)                                                        // nothing new to draw
+        assertEquals(1, redrawn); assertEquals(1, handed)                              // nothing new to draw or send
 
         settings(Settings())
-        assertEquals("no place", WeatherRefresh.refreshIfDue(app, fetch, { now }, redraw))
+        assertEquals("no place", WeatherRefresh.refreshIfDue(app, fetch, { now }, redraw, handOff = handOff))
+    }
+
+    @Test fun eachStepOfARefreshIsLoggedSeparatelyWithSecondsAndWithoutWeatherOrPlace() {
+        settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 15))
+        val now = System.currentTimeMillis()
+        saveForecast(fc(now - 20 * min))
+        WeatherRefresh.refreshIfDue(app, { fc(now).also { saveForecast(it) } }, { now }, { _: Context -> "updated (1 on the home screen)" },
+            trigger = WeatherRefresh.TRIGGER_ALARM, handOff = { _: Context -> "handed to Wear OS for the watch (watch connected; not a confirmation that the watch received it)" })
+        val log = WeatherRefresh.lastLines(app, 10)
+        val steps = listOf("refresh started [alarm job]", "weather provider: OK, Open-Meteo", "saved on the phone: weather from",
+            "watch: handed to Wear OS", "widget: updated (1 on the home screen)")
+        var at = -1
+        for (step in steps) {                                                           // each step once, in this order
+            val i = log.indexOfFirst { it.contains(step) }
+            assertTrue("missing or out of order: $step in $log", i > at); at = i
+        }
+        assertTrue(log.all { Regex("^\\d{1,2} \\w{3} \\d\\d:\\d\\d:\\d\\d  ").containsMatchIn(it) })      // time to the second
+        assertFalse(log.any { it.contains("Auckland") || it.contains("°") })
+    }
+
+    @Test fun aFailedFetchIsRetriedIn5Then10Then15MinutesAndASuccessResetsIt() {
+        settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 30))
+        val now = System.currentTimeMillis()
+        val s = Settings(places = listOf(AUCKLAND), refreshMinutes = 30)
+        assertEquals(5 * min, WeatherRefresh.retryDelayMs(1, 30 * min))
+        assertEquals(10 * min, WeatherRefresh.retryDelayMs(2, 30 * min))
+        assertEquals(15 * min, WeatherRefresh.retryDelayMs(3, 30 * min))
+        assertEquals(15 * min, WeatherRefresh.retryDelayMs(9, 30 * min))
+        assertEquals(15 * min, WeatherRefresh.retryDelayMs(9, 15 * min))                 // never longer than the interval
+        assertEquals(10 * min, WeatherRefresh.delayMs(s, fc(now - 3 * 60 * min), now, failures = 2))
+        saveForecast(fc(now - 45 * min))
+        repeat(3) { WeatherRefresh.refreshIfDue(app, { throw RuntimeException("offline") }, { now }, { _: Context -> Unit }, handOff = { _: Context -> "" }) }
+        assertEquals(3, WeatherRefresh.failures(app))
+        assertTrue(WeatherRefresh.lastLines(app, 1).single().contains("failure 3 in a row, next try in about 15 min"))
+        WeatherRefresh.refreshIfDue(app, { fc(now).also { saveForecast(it) } }, { now }, { _: Context -> Unit }, handOff = { _: Context -> "" })
+        assertEquals(0, WeatherRefresh.failures(app))
+    }
+
+    @Test fun theWatchIntervalShortensTheBackgroundRefreshOnlyWhileAWatchIsConnected() {
+        val s = Settings(refreshMinutes = 30, watchLink = io.github.shanebl030glitch.rbsbweather.data.WatchLinkSettings(true, 15))
+        assertEquals(30 * min, WeatherRefresh.intervalMs(s))                            // no watch: the phone's own setting, no extra data
+        assertEquals(15 * min, WeatherRefresh.intervalMs(s, watchConnected = true))
+        assertEquals(30 * min, WeatherRefresh.intervalMs(s.copy(watchLink = s.watchLink.copy(enabled = false)), watchConnected = true))
+        assertEquals(15 * min, WeatherRefresh.intervalMs(s.copy(refreshMinutes = 15, watchLink = s.watchLink.copy(intervalMinutes = 60)), true))
+        assertEquals(15 * min, WeatherRefresh.intervalMs(s.copy(refreshMinutes = 0), true))   // "only when I pull down" with a watch at 15
+        val now = System.currentTimeMillis()
+        assertTrue(WeatherRefresh.due(s, fc(now - 14 * min), now, watchConnected = true))   // 2 minutes' grace for early alarms
+        assertFalse(WeatherRefresh.due(s, fc(now - 14 * min), now, watchConnected = false))
+    }
+
+    @Test fun theNextRefreshIsLoggedOnlyWhenItsTimeMoves() {
+        settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 15))
+        saveForecast(fc(System.currentTimeMillis()))
+        WeatherRefresh.schedule(app); WeatherRefresh.schedule(app); WeatherRefresh.schedule(app)
+        val lines = WeatherRefresh.lastLines(app, 10).filter { it.contains("scheduled: next refresh") }
+        assertEquals(1, lines.size)
+        assertTrue(lines[0].contains("every 15 min"))
+        assertTrue(WeatherRefresh.nextAt(app) > System.currentTimeMillis() + 10 * min)
     }
 
     @Test fun aWidgetUpdateStartsTheJobInsteadOfDownloadingInItsBroadcast() {
@@ -202,11 +266,12 @@ class WeatherRefreshTest {
         assertEquals(1, shadowOf(am).scheduledAlarms.size)
     }
 
-    @Test fun theRefreshLogKeepsTheLast40LinesWithoutWeatherOrPlace() {
-        repeat(45) { WeatherRefresh.log(app, "background refresh: test $it") }
+    @Test fun theRefreshLogKeepsTheLast400LinesWithoutWeatherOrPlace() {
+        // 0.8.2: about 8 lines a refresh, so 400 lines keep a night at 15 minutes (was 40)
+        repeat(WeatherRefresh.LOG_LINES + 5) { WeatherRefresh.log(app, "background refresh: test $it") }
         val lines = File(app.filesDir, "refresh-log.txt").readLines()
-        assertEquals(40, lines.size)
-        assertTrue(lines.last().endsWith("test 44"))
+        assertEquals(WeatherRefresh.LOG_LINES, lines.size)
+        assertTrue(lines.last().endsWith("test ${WeatherRefresh.LOG_LINES + 4}"))
         assertEquals(3, WeatherRefresh.lastLines(app, 3).size)
     }
 }

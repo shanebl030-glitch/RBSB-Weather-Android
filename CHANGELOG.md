@@ -4,6 +4,31 @@ Created By Shane BlackbuRn
 
 A separate app from RBSB-Weather for the desktop, with its own versions.
 
+## 0.8.2 – in development (branch `claude/android-0.8.2`, not released)
+
+**The Galaxy Watch gets new weather about every 15 minutes while the phone is locked.** Shane, 5 Dec 2026: the watch should keep getting updated weather every 15 minutes with the phone locked, the screen off and the app closed. Investigated first (handover `24`); items 1–5 approved at 18:37.
+
+### Found (from the code)
+- After a background refresh, the new weather was handed to the watch by a separate, ordinary job. Android holds ordinary jobs back in Doze until its next maintenance window, so the phone and widget could be up to date while the watch waited, sometimes until the phone was unlocked. The 0.8.1 emulator test checked the fetch, not this hand-off.
+- A watch reconnecting waited for an internet connection even when it only needed the weather the phone already had.
+- The watch's background interval (30, 60 or 120 minutes) was separate from "Refresh the weather" (15–120 minutes).
+- After a failed fetch the next try came every 5 minutes, also while offline for long.
+- The refresh log couldn't tell an attempt, a weather service reply, a save and a hand-off to the watch apart, and showed minutes only.
+
+### Changed
+- **The watch gets the new weather inside the same background job**, straight after it's saved on the phone, before the widget is redrawn and before the job ends (`WeatherRefresh.refreshIfDue`). The 15-minute check's backstop does the same. The queued hand-off stays as a safety net; it sends nothing the watch already has.
+- **15 minutes for the watch.** Settings → Galaxy Watch offers 15, 30, 60 (default) and 120 minutes. While sending is on and a watch is connected, the background refresh uses that interval or "Refresh the weather", whichever is shorter. With no watch connected, only "Refresh the weather" counts, so no extra data. The interval stays on the phone (it isn't part of the settings sent to the watch), so RBSB-Weather Watch 0.1.4-dev needs no update.
+- **The watch reconnecting needs no internet.** The weather the phone has is sent at once; it's fetched first only when it's old and the phone is online. Reconnects and the watch's own refresh requests run as expedited work on Android 12+, so Doze doesn't hold them back. When the watch app becomes unreachable, the refresh goes back to the phone's own interval.
+- **Gentler retries.** After a failed background fetch: 5, then 10, then 15 minutes (never longer than the interval). A success resets it.
+- **Clear diagnostics.** The refresh log (Settings → Updates while the phone is locked → Show the refresh log) records each step with the time to the second: scheduled (only when the time moves), alarm fired, refresh started (and why), weather service OK or failed, saved on the phone, handed to the watch (and whether a watch was connected), widget updated, a restart or app update. It keeps 400 lines (about a night at 15 minutes). The card shows the last weather refresh, when the weather was last handed to the watch, and the next background refresh. "Handed to Wear OS" is not counted as the watch receiving it: the phone can't see that, and the watch's "Updated … ago" shows it. Never the weather or a place.
+- Settings → Galaxy Watch and the user guide explain the shared interval and that Android decides the exact moment.
+- No new permissions, services, notifications or wake locks. versionCode 19, version 0.8.2 (`.dev` build "RBSB-Weather dev"; production 0.7.3 untouched).
+
+### Tests
+- `WeatherRefreshTest`: the hand-off runs in the same call, after the save and before the widget, and only when there's new weather; each step is logged once, in order, to the second, without weather or place; retries in 5/10/15 minutes and the reset; the watch interval shortens the refresh only while a watch is connected; "scheduled" is logged only when the time moves; the log keeps 400 lines.
+- `WatchSyncTest`: a reconnect with no network sends what the phone has without trying to fetch. `WatchLinkSettingsTest`: 15 minutes is a valid watch interval.
+- Emulator (`locked-refresh.sh`, Android 13 and 14): a new round leaves the phone locked in forced deep Doze for 48 minutes at 15 minutes, with only the app's own alarms, and measures every real interval from the log. It checks that each refresh handed the weather to the watch inside its background job, with the phone idle.
+
 ## 0.8.1 – in development (branch `claude/android-0.8.1`, not released)
 
 **The weather updates while the phone is locked.** Shane, 5 Dec 2026: the widget took a long time to update after unlocking, and the watch should get new weather while the phone is locked.

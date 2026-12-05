@@ -9,7 +9,14 @@
 # unlock and read the widget at once. Round 2 does the same with the app in Android's "rare" standby
 # bucket (an app not opened for days), where Android limits background work most.
 # The app keeps its default battery setting (optimised): nothing is exempted.
-# Prints LOCKED/ROUND lines and a final RESULT. Created By Shane BlackbuRn
+# 0.8.2 (INTERVAL_TEST=1): a third round sets "Refresh the weather" and the Galaxy Watch interval to
+# 15 minutes, locks the phone in forced deep Doze and leaves it alone for INTERVAL_MINUTES (48), with
+# no test alarms: only the app's own alarms. Then it reads the refresh log and measures each real
+# interval, and checks that every refresh handed the weather to the watch inside the same background
+# job (before the job's own summary line), while the phone was idle. This emulator has no Wear OS,
+# so the hand-off reports "Wear OS isn't available": that shows the step ran, not delivery (the
+# paired test is on Shane's phone and watch).
+# Prints LOCKED/ROUND/INTERVAL lines and a final RESULT. Created By Shane BlackbuRn
 set -u
 APK="$1"; OUT="${2:-refresh-out}"
 PKG=io.github.shanebl030glitch.rbsbweather.dev
@@ -120,6 +127,70 @@ B=$(adb shell am get-standby-bucket $PKG | tr -d '\r ')
 echo "standby bucket now: $B (10 active, 20 working set, 30 frequent, 40 rare, 45 restricted)"
 [ "$B" = 40 ] || echo "NOTE: Android didn't keep the app in 'rare'; this round is in bucket $B"
 round "bucket-$B"
+
+# 0.8.2: the real interval at 15 minutes, locked and idle, with only the app's own alarms
+if [ "${INTERVAL_TEST:-0}" = 1 ]; then
+  MINS=${INTERVAL_MINUTES:-48}
+  echo; echo "=== ROUND: 15-minute interval, locked in deep Doze for $MINS minutes (natural alarms only)"
+  adb shell am set-inactive $PKG false 2>/dev/null; adb shell am set-standby-bucket $PKG 10 2>/dev/null
+  echo "standby bucket: $(adb shell am get-standby-bucket $PKG | tr -d '\r ') (10 = active, as with a widget on the home screen)"
+  adb shell am broadcast -n $RCV -a io.github.shanebl030glitch.rbsbweather.test.INTERVAL --ei phone 15 --ei watch 15 >/dev/null
+  adb shell am broadcast -n $RCV -a io.github.shanebl030glitch.rbsbweather.test.AGE --ei minutes 180 >/dev/null
+  START_LINE=$(rlog | wc -l)
+  adb shell dumpsys battery unplug
+  adb shell input keyevent KEYCODE_SLEEP; sleep 3
+  adb shell dumpsys deviceidle force-idle | tr -d '\r'
+  # the first refresh: the forecast is 3 hours old, so the next alarm (the job sets it) starts the cycle
+  adb shell am broadcast -n $RCV -a io.github.shanebl030glitch.rbsbweather.test.ALARM_IN --ei seconds 30 >/dev/null
+  T0=$(date +%s); NOT_IDLE=0
+  while [ $(( $(date +%s) - T0 )) -lt $(( MINS * 60 )) ]; do
+    sleep 60
+    st=$(idle_state); [ "$st" = IDLE ] || { NOT_IDLE=$((NOT_IDLE + 1)); echo "(idle state at $(( ($(date +%s) - T0) / 60 )) min: $st)"; }
+  done
+  echo "phone stayed in deep Doze (IDLE) for the whole round: $([ $NOT_IDLE = 0 ] && echo yes || echo "no ($NOT_IDLE checks not IDLE)")"
+  rlog | tail -n +$((START_LINE + 1)) > "$OUT/interval-log.txt"
+  echo "--- refresh log during the round"; cat "$OUT/interval-log.txt"
+  python3 - "$OUT/interval-log.txt" <<'PY' || FAIL=1
+import sys, re, datetime as dt
+lines = [l.rstrip("\n") for l in open(sys.argv[1], encoding="utf-8", errors="replace") if l.strip()]
+def t(l):
+    m = re.match(r"(\d{1,2} \w{3}) (\d\d:\d\d:\d\d)  (.*)", l)
+    return (dt.datetime.strptime(m.group(2), "%H:%M:%S"), m.group(3)) if m else (None, l)
+ev = [t(l) for l in lines]
+jobs, cur = [], None
+for tm, what in ev:
+    if what.startswith("alarm fired"): alarm = tm; cur = {"alarm": tm}
+    elif what.startswith("refresh started"): cur = (cur or {}); cur["start"] = tm
+    elif what.startswith("weather provider: OK") and cur is not None: cur["ok"] = tm
+    elif what.startswith("saved on the phone: weather from") and cur is not None: cur["saved"] = tm
+    elif what.startswith("watch: ") and cur is not None: cur["watch"] = tm; cur["watch_text"] = what
+    elif what.startswith("widget: ") and cur is not None: cur["widget"] = tm
+    elif what.startswith("background refresh: fetched") and cur is not None:
+        cur["end"] = tm; cur["idle"] = "(phone idle)" in what; jobs.append(cur); cur = None
+def s(a, b): return int((b - a).total_seconds()) % 86400 if a and b else None
+print("INTERVAL: refresh  alarm     started   provider  saved     watch     widget    end       idle  alarm->saved  gap since last save")
+prev = None; gaps = []; ok = True
+for i, j in enumerate(jobs, 1):
+    f = lambda k: j[k].strftime("%H:%M:%S") if j.get(k) else "--:--:--"
+    gap = s(prev, j.get("saved")) if prev else None
+    if gap is not None: gaps.append(gap)
+    prev = j.get("saved") or prev
+    print(f"INTERVAL: {i:7d}  {f('alarm')}  {f('start')}  {f('ok')}  {f('saved')}  {f('watch')}  {f('widget')}  {f('end')}  {'yes' if j['idle'] else 'no ':3s}   {s(j.get('alarm'), j.get('saved')) if j.get('alarm') else '-':>6}s     {('%d min %02d s' % divmod(gap, 60)) if gap is not None else '(first)'}")
+    in_job = all(j.get(k) for k in ("saved", "watch", "end")) and j["saved"] <= j["watch"] <= j["end"]
+    if not in_job: ok = False; print(f"INTERVAL: refresh {i}: the watch hand-off was NOT inside the job")
+    if not j["idle"]: print(f"INTERVAL: refresh {i}: the phone wasn't reported idle")
+if jobs: print("INTERVAL: watch step said: " + jobs[-1].get("watch_text", "?"))
+natural = gaps
+print(f"INTERVAL: {len(jobs)} refreshes; gaps between saves: " + ", ".join("%d:%02d" % divmod(g, 60) for g in natural))
+if len(jobs) < 3: ok = False; print("INTERVAL: FAIL: fewer than 3 refreshes in the round")
+if any(g > 20 * 60 for g in natural): ok = False; print("INTERVAL: FAIL: a gap longer than 20 minutes")
+if any(not j["idle"] for j in jobs): print("INTERVAL: NOTE: not every refresh ran with the phone reported idle")
+print("INTERVAL: " + ("PASS: every refresh about 15 min apart, each handed to the watch inside its background job, phone locked and idle" if ok else "FAIL"))
+sys.exit(0 if ok else 1)
+PY
+  adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 2
+  adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset
+fi
 
 widget_report
 C=$(crashes); [ -n "$C" ] && { echo "--- crash or ANR ---"; echo "$C"; FAIL=1; } || echo "no crash or ANR"

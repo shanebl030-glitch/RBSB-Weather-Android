@@ -719,3 +719,15 @@ Result of run 47474529036: lint, Android 10, 12 and 14 and the tablet passed (th
 Documentation only: no app code, no test scripts, no builds or reruns (this commit skips CI). Shane tests 0.8.1-dev on his A22 next.
 
 Created By Shane BlackbuRn
+
+## 5 Dec 2026 (18:29 to 19:30): 0.8.2, the watch every 15 minutes while the phone is locked
+
+Shane asked for the Galaxy Watch to keep getting updated weather about every 15 minutes while the phone is locked, the screen is off and the app is closed, investigated first and proposed, then (18:32) a fully working, tested update with all deliverables, and not to count it complete until he has tested and approved it on his phone and watch.
+
+Investigation (code only, handover `24`): 15 minutes was already selectable for the phone's refresh, and the locked-phone fetch worked on emulators. The gap: the hand-off to the watch after a background fetch was a separate ordinary job, which Doze defers, so the watch could wait while the phone was up to date. Also: a reconnect waited for internet, the watch's interval had no 15, retries came every 5 minutes, and the log couldn't separate the steps. Confirmed that the refresh interval isn't part of the settings sent to the watch, so 15 minutes needs no watch update.
+
+Shane approved items 1–5 and the emulator test extension (18:37), with diagnostics that separate scheduled, started, provider result, saved, widget updated, sent to the watch, and received by the watch where verifiable (a send is not a receipt).
+
+Done (branch `claude/android-0.8.2`): the hand-off inside the background job; 15/30/60/120 for the watch with the shorter interval used only while a watch is connected; reconnects without internet, expedited with the watch's requests; retries in 5/10/15 minutes; the step-by-step refresh log with seconds and the card's last refresh / last handed to the watch / next refresh. Unit tests, and an emulator round that measures real 15-minute intervals in deep Doze. No new permissions, services, notifications or wake locks. The watch app is unchanged.
+
+Created By Shane BlackbuRn

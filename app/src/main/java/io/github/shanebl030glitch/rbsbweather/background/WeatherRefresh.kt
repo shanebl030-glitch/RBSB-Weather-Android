@@ -20,6 +20,20 @@
 //   again after a restart or an update.
 // One place is fetched (the widget's, which is also the watch's), at most once per refresh
 // interval: the same downloads as with the app open.
+//
+// 0.8.2 (approved by Shane, 5 Dec 2026: the watch should get new weather about every 15 minutes
+// while the phone is locked):
+// - the new weather is handed to the watch INSIDE the same background job, straight after it is
+//   saved. Before, the hand-off was queued as an ordinary job, which Android holds back in Doze
+//   until its next maintenance window, so the watch could wait while the phone was up to date;
+// - one interval: while sending to the watch is on and a watch is connected, the background refresh
+//   uses the shorter of "Refresh the weather" and the Galaxy Watch interval (15, 30, 60 or 120
+//   minutes); without a watch, the phone's own setting (no extra downloads);
+// - after a failed fetch it tries again in 5, then 10, then 15 minutes (never longer than the
+//   interval), instead of every 5 minutes, to save battery while offline;
+// - the refresh log separates each step, to the second: scheduled, alarm fired, refresh started,
+//   weather provider OK or failed, saved on the phone, widget updated, handed to the watch. The
+//   phone can't see whether the watch received the weather: the watch's "Updated … ago" shows that.
 // Created By Shane BlackbuRn
 package io.github.shanebl030glitch.rbsbweather.background
 
@@ -40,11 +54,15 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import io.github.shanebl030glitch.rbsbweather.AppGraph
 import io.github.shanebl030glitch.rbsbweather.data.Forecast
 import io.github.shanebl030glitch.rbsbweather.data.Settings
+import io.github.shanebl030glitch.rbsbweather.watchlink.Reason
+import io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink
 import io.github.shanebl030glitch.rbsbweather.widget.Widgets
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -56,20 +74,54 @@ object WeatherRefresh {
     const val EARLY_MS = 2 * 60_000L
     /** The soonest an alarm is set (a fetch that just failed waits at least this long). */
     const val MIN_DELAY_MS = 5 * 60_000L
+    /** How many lines the refresh log keeps (about 8 lines a refresh: a night at 15 minutes). */
+    const val LOG_LINES = 400
+    /** Why a refresh ran, for the log. */
+    const val TRIGGER_ALARM = "alarm job"
+    const val TRIGGER_CHECK = "15-minute check"
+    const val TRIGGER_WIDGET = "widget"
+    private const val INPUT_TRIGGER = "trigger"
+    private const val PREFS = "rbsb-refresh"
 
-    /** How old the widget's weather may get while the app is closed: the refresh setting ("only when I pull down": hourly, as the widget always did). */
-    fun intervalMs(s: Settings): Long = (if (s.refreshMinutes == 0) 60 else s.refreshMinutes.coerceAtLeast(15)) * 60_000L
+    /**
+     * How old the widget's weather may get while the app is closed: the refresh setting ("only when I
+     * pull down": hourly, as the widget always did). 0.8.2: while sending to the watch is on and a
+     * watch is connected, the Galaxy Watch interval when that is shorter.
+     */
+    fun intervalMs(s: Settings, watchConnected: Boolean = false): Long {
+        val phone = (if (s.refreshMinutes == 0) 60 else s.refreshMinutes.coerceAtLeast(15)) * 60_000L
+        val watch = if (watchConnected && s.watchLink.enabled) s.watchLink.intervalMinutes.coerceAtLeast(15) * 60_000L else Long.MAX_VALUE
+        return minOf(phone, watch)
+    }
 
     /** Is the saved forecast old enough to fetch again? */
-    fun due(s: Settings, fc: Forecast?, now: Long): Boolean =
-        fc == null || fc.fetchedAt <= 0 || now - fc.fetchedAt >= intervalMs(s) - EARLY_MS
+    fun due(s: Settings, fc: Forecast?, now: Long, watchConnected: Boolean = false): Boolean =
+        fc == null || fc.fetchedAt <= 0 || now - fc.fetchedAt >= intervalMs(s, watchConnected) - EARLY_MS
 
-    /** How long until the next fetch is due (at least [MIN_DELAY_MS]). */
-    fun delayMs(s: Settings, fc: Forecast?, now: Long): Long {
+    /** 0.8.2: after [failures] failed fetches in a row, wait 5, then 10, then 15 minutes (never longer than the interval). */
+    fun retryDelayMs(failures: Int, intervalMs: Long): Long =
+        ((when { failures <= 1 -> 5; failures == 2 -> 10; else -> 15 }) * 60_000L).coerceAtMost(intervalMs).coerceAtLeast(MIN_DELAY_MS)
+
+    /** How long until the next fetch is due (at least [MIN_DELAY_MS]; after failures, the retry delay). */
+    fun delayMs(s: Settings, fc: Forecast?, now: Long, watchConnected: Boolean = false, failures: Int = 0): Long {
+        val interval = intervalMs(s, watchConnected)
         val age = if (fc == null || fc.fetchedAt <= 0) Long.MAX_VALUE else (now - fc.fetchedAt).coerceAtLeast(0)
-        val left = if (age == Long.MAX_VALUE) 0 else intervalMs(s) - age
+        val left = if (age == Long.MAX_VALUE) 0 else interval - age
+        if (left <= 0 && failures > 0) return retryDelayMs(failures, interval)
         return left.coerceAtLeast(MIN_DELAY_MS)
     }
+
+    /** The watch link last found a watch with RBSB-Weather Watch connected (and sending is on). */
+    fun watchConnected(ctx: Context): Boolean = try {
+        WatchLink.isConnected(ctx.applicationContext)
+    } catch (e: Exception) { false }
+
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /** Failed fetches in a row (reset by a successful one). */
+    fun failures(ctx: Context): Int = try { prefs(ctx).getInt("failures", 0) } catch (e: Exception) { 0 }
+    private fun setFailures(ctx: Context, n: Int) { try { prefs(ctx).edit().putInt("failures", n).apply() } catch (e: Exception) { } }
+    /** When the next refresh alarm is set for (wall-clock milliseconds; 0 if none), for Settings. */
+    fun nextAt(ctx: Context): Long = try { prefs(ctx).getLong("nextAt", 0) } catch (e: Exception) { 0 }
 
     private fun alarmIntent(ctx: Context): PendingIntent =
         PendingIntent.getBroadcast(ctx, 7301, Intent(ctx, RefreshAlarmReceiver::class.java).setAction(ACTION_ALARM),
@@ -77,7 +129,8 @@ object WeatherRefresh {
 
     /**
      * Set the next alarm for when the widget's weather is due (replacing any earlier one); with no
-     * place there's nothing to refresh, so no alarm. Safe to call often. Returns the delay, or null.
+     * place there's nothing to refresh, so no alarm. Safe to call often: the log records a new time
+     * only when it moves by more than a minute. Returns the delay, or null.
      */
     fun schedule(ctx: Context, delayOverrideMs: Long? = null): Long? {
         val app = ctx.applicationContext
@@ -86,10 +139,21 @@ object WeatherRefresh {
             val g = AppGraph.get(app)
             val s = g.settings()
             val place = s.widgetPlace()
-            if (place == null) { am.cancel(alarmIntent(app)); log(app, "no place yet: no alarm"); return null }
-            val delay = delayOverrideMs ?: delayMs(s, g.repo.cached(place), System.currentTimeMillis())
+            if (place == null) {
+                am.cancel(alarmIntent(app))
+                if (nextAt(app) != 0L) { prefs(app).edit().putLong("nextAt", 0).apply(); log(app, "no place yet: no refresh scheduled") }
+                return null
+            }
+            val watch = watchConnected(app)
+            val interval = intervalMs(s, watch)
+            val delay = delayOverrideMs ?: delayMs(s, g.repo.cached(place), System.currentTimeMillis(), watch, failures(app))
             am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay, alarmIntent(app))
-            log(app, "next refresh in ${delay / 60_000} min")
+            val at = System.currentTimeMillis() + delay
+            if (kotlin.math.abs(at - nextAt(app)) > 60_000L) {
+                prefs(app).edit().putLong("nextAt", at).apply()
+                log(app, "scheduled: next refresh about ${clock(at)} (in ${(delay + 30_000) / 60_000} min; every ${interval / 60_000} min" +
+                    (if (watch && s.watchLink.enabled) ", watch connected" else "") + ")")
+            }
             delay
         } catch (e: Exception) {
             Log.w(TAG, "Couldn't set the refresh alarm: ${e.javaClass.simpleName}"); null
@@ -97,10 +161,11 @@ object WeatherRefresh {
     }
 
     /** Start the refresh job now: expedited on Android 12+ (runs in Doze with network), ordinary before. */
-    fun enqueueNow(ctx: Context) {
+    fun enqueueNow(ctx: Context, trigger: String = TRIGGER_ALARM) {
         val wm = try { WorkManager.getInstance(ctx) } catch (e: Exception) { return }
         val b = OneTimeWorkRequestBuilder<WeatherRefreshWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInputData(workDataOf(INPUT_TRIGGER to trigger))
             .addTag(TAG)
         if (Build.VERSION.SDK_INT >= 31) b.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         wm.enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, b.build())
@@ -111,17 +176,41 @@ object WeatherRefresh {
         val g = AppGraph.get(ctx)
         val s = g.settings()
         val place = s.widgetPlace() ?: return false
-        if (!due(s, g.repo.cached(place), System.currentTimeMillis())) return false
-        enqueueNow(ctx); return true
+        if (!due(s, g.repo.cached(place), System.currentTimeMillis(), watchConnected(ctx))) return false
+        enqueueNow(ctx, TRIGGER_WIDGET); return true
     }
 
+    /** The widgets and status-bar temperature, redrawn before returning; says what happened (for the log). */
+    fun redrawNow(ctx: Context): String {
+        val n = try {
+            val m = android.appwidget.AppWidgetManager.getInstance(ctx.applicationContext)
+            if (m == null) 0 else Widgets.allIds(ctx.applicationContext, m).size
+        } catch (e: Exception) { 0 }
+        val done = Widgets.updateAllNow(ctx)
+        return when {
+            n == 0 -> "none on the home screen (status-bar temperature updated, if it's on)"
+            done -> "updated ($n on the home screen)"
+            else -> "update not confirmed within 30 s"
+        }
+    }
+
+    /** The new weather to the watch, now, in the caller's job (0.8.2). Says what happened, never the weather or the place. */
+    fun handOffNow(ctx: Context): String = try {
+        val o = runBlocking { WatchLink.runNow(ctx.applicationContext, Reason.FORECAST) }
+        WatchLink.describe(ctx.applicationContext, o)
+    } catch (e: Exception) { "problem (${e.javaClass.simpleName})" }
+
     /**
-     * Fetch the widget's place if it's due, and redraw the widgets and status-bar temperature before
-     * returning (so a frozen process can't hold the redraw back). Returns what happened, for the log.
+     * Fetch the widget's place if it's due; then, in this order and before returning (so a frozen
+     * process can't hold anything back): check it was saved, hand it to the watch, redraw the widgets
+     * and the status-bar temperature. Each step is logged. Returns what happened: "fetched",
+     * "not due (…)", "fetch failed: …" or "no place".
      */
     fun refreshIfDue(ctx: Context, fetch: (io.github.shanebl030glitch.rbsbweather.data.Place) -> Forecast = { AppGraph.get(ctx).repo.fetch(it) },
                      now: () -> Long = System::currentTimeMillis,
-                     redraw: (Context) -> Unit = { Widgets.updateAllNow(it) }): String {
+                     redraw: (Context) -> Any? = { redrawNow(it) },
+                     trigger: String = TRIGGER_CHECK,
+                     handOff: (Context) -> String = { handOffNow(it) }): String {
         // one refresh at a time: the alarm's job and the 15-minute check can start together, and the
         // second then finds the forecast fresh instead of fetching it again
         synchronized(fetchLock) {
@@ -129,14 +218,30 @@ object WeatherRefresh {
             val s = g.settings()
             val place = s.widgetPlace() ?: return "no place"
             val fc = g.repo.cached(place)
-            if (!due(s, fc, now())) return "not due (${(now() - fc!!.fetchedAt) / 60_000} min old)"
-            return try {
+            val watch = watchConnected(ctx)
+            if (!due(s, fc, now(), watch)) return "not due (${(now() - fc!!.fetchedAt) / 60_000} min old)"
+            log(ctx, "refresh started [$trigger]")
+            val t0 = SystemClock.elapsedRealtime()
+            val new = try {
                 fetch(place)                       // saved, and handed to the watch link (repo.onFetched)
-                redraw(ctx)
-                "fetched"
             } catch (e: Exception) {
-                "fetch failed: ${(e.message ?: e.javaClass.simpleName).take(120)}"
+                val n = failures(ctx) + 1
+                setFailures(ctx, n)
+                val msg = (e.message ?: e.javaClass.simpleName).take(120)
+                log(ctx, "weather provider: FAILED ($msg); failure $n in a row, next try in about " +
+                    "${retryDelayMs(n, intervalMs(s, watch)) / 60_000} min")
+                return "fetch failed: $msg"
             }
+            setFailures(ctx, 0)
+            log(ctx, "weather provider: OK, ${new.source.take(40)} (${"%.1f".format((SystemClock.elapsedRealtime() - t0) / 1000.0)} s)")
+            val saved = try { g.repo.cached(place) } catch (e: Exception) { null }
+            log(ctx, if (saved != null && saved.fetchedAt == new.fetchedAt) "saved on the phone: weather from ${clock(new.fetchedAt)}"
+                     else "saved on the phone: NOT confirmed (the saved forecast is older)")
+            // the watch first (its objective: new weather while the phone is locked), then the widget
+            if (s.watchLink.enabled) log(ctx, "watch: " + handOff(ctx)) else log(ctx, "watch: sending is turned off")
+            val r = redraw(ctx)
+            log(ctx, "widget: " + (r as? String ?: "updated"))
+            return "fetched"
         }
     }
     private val fetchLock = Any()
@@ -146,13 +251,18 @@ object WeatherRefresh {
         (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
     } catch (e: Exception) { false }
 
-    /** A short record of the last background refreshes (time, what happened), for Settings and diagnosis. Never the weather or the place. */
+    private fun clock(ms: Long): String = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.UK).format(java.util.Date(ms))
+
+    /**
+     * A short record of the background refreshes (time to the second, what happened), for Settings and
+     * diagnosis. Never the weather or the place. Keeps the last [LOG_LINES] lines.
+     */
     @Synchronized fun log(ctx: Context, what: String) {
         Log.i(TAG, what)
         try {
             val f = File(ctx.applicationContext.filesDir, "refresh-log.txt")
-            val keep = if (f.exists()) f.readLines().takeLast(39) else emptyList()
-            val line = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.UK).format(java.util.Date()) + "  " + what
+            val keep = if (f.exists()) f.readLines().takeLast(LOG_LINES - 1) else emptyList()
+            val line = java.text.SimpleDateFormat("d MMM HH:mm:ss", java.util.Locale.UK).format(java.util.Date()) + "  " + what
             f.writeText((keep + line).joinToString("\n") + "\n")
         } catch (e: Exception) { }
     }
@@ -165,7 +275,8 @@ object WeatherRefresh {
 class WeatherRefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val app = applicationContext
-        val what = try { WeatherRefresh.refreshIfDue(app) } catch (e: Exception) { "problem: ${e.javaClass.simpleName}" }
+        val trigger = inputData.getString("trigger") ?: WeatherRefresh.TRIGGER_ALARM
+        val what = try { WeatherRefresh.refreshIfDue(app, trigger = trigger) } catch (e: Exception) { "problem: ${e.javaClass.simpleName}" }
         val idle = try { (app.getSystemService(Context.POWER_SERVICE) as PowerManager).isDeviceIdleMode } catch (e: Exception) { false }
         WeatherRefresh.log(app, "background refresh: $what" + (if (idle) " (phone idle)" else ""))
         WeatherRefresh.schedule(app)
@@ -177,6 +288,7 @@ class WeatherRefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
 class RefreshAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != WeatherRefresh.ACTION_ALARM) return
+        WeatherRefresh.log(context, "alarm fired: refresh job queued")
         WeatherRefresh.enqueueNow(context)
     }
 }
@@ -186,6 +298,7 @@ class RefreshRestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                WeatherRefresh.log(context, if (intent.action == Intent.ACTION_BOOT_COMPLETED) "phone restarted: refresh set again" else "app updated: refresh set again")
                 WeatherRefresh.schedule(context)
                 ChecksWorker.schedule(context)
             }

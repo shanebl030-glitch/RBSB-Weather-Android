@@ -50,13 +50,14 @@ class WatchSyncTest {
         var fetches = 0
         var fetchFails = false
         var shown: List<Alert> = emptyList()
+        var online = true
         val transport = FakeTransport()
         val store = LinkStateStore(dir)
         fun sync() = WatchSync({ settings }, { cache }, { p ->
             fetches++
             if (fetchFails) throw WeatherException("offline")
             base.copy(place = p, fetchedAt = now).also { cache = it }
-        }, { _, _, _ -> shown }, transport, store, { now })
+        }, { _, _, _ -> shown }, transport, store, { now }, online = { online })
         suspend fun run(r: Reason, have: Long? = null) = sync().run(r, have)
         /** The last snapshot as the watch decodes it. */
         fun last(): Snapshot = (SnapshotCodec.decode(transport.snapshots.last(), now) as Decoded.Ok).value
@@ -137,6 +138,22 @@ class WatchSyncTest {
         val r = Rig(); r.cache = base.copy(fetchedAt = t0 - 3 * 3_600_000L)
         assertTrue(r.run(Reason.RECONNECT).fetched)
         assertEquals(t0, r.last().fetchedAt)
+    }
+
+    @Test fun `at 15 minutes the background run allows 2 minutes' grace, never fetching 10 minutes apart`() = runTest {
+        val r = Rig(); r.settings = r.settings.copy(watchLink = io.github.shanebl030glitch.rbsbweather.data.WatchLinkSettings(true, 15))
+        r.cache = base.copy(fetchedAt = t0 - 11 * 60_000L)
+        assertFalse(r.run(Reason.PERIODIC).fetched)
+        r.cache = base.copy(fetchedAt = t0 - 13 * 60_000L)
+        assertTrue(r.run(Reason.PERIODIC).fetched)
+    }
+
+    @Test fun `a reconnect with no network sends what the phone has without trying to fetch`() = runTest {
+        // 0.8.2: Wear OS reconnects can happen while the phone is offline: the cached weather still goes
+        val r = Rig(); r.cache = base.copy(fetchedAt = t0 - 3 * 3_600_000L); r.online = false
+        val o = r.run(Reason.RECONNECT)
+        assertTrue(o.sent); assertFalse(o.fetched); assertEquals(0, r.fetches)
+        assertEquals(t0 - 3 * 3_600_000L, r.last().fetchedAt)
     }
 
     @Test fun `refresh requests from the watch fetch at most once every 10 minutes`() = runTest {

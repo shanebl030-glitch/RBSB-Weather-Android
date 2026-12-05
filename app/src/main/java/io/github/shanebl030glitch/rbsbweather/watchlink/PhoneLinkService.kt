@@ -29,6 +29,13 @@ class PhoneLinkService : WearableListenerService() {
         if (info.name == SyncFormat.CAPABILITY_WATCH && info.nodes.isNotEmpty()) {
             Log.i(WatchLink.TAG, "watch app reachable: sending the latest weather")
             WatchLink.enqueue(this, Reason.RECONNECT)
+        } else if (info.name == SyncFormat.CAPABILITY_WATCH) {
+            // 0.8.2: the watch app isn't reachable now: the background refresh goes back to the phone's own
+            // interval until it is (no extra downloads without a watch); the last weather waits in Wear OS
+            Log.i(WatchLink.TAG, "watch app not reachable")
+            WatchLink.markDisconnected(this)
+            io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.log(this, "watch disconnected: Wear OS keeps the last weather for it")
+            io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.schedule(this)
         }
     }
 }

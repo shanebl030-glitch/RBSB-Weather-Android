@@ -6,7 +6,8 @@
 //   (30, 60 or 120 minutes; 60 by default); a refresh request from the watch at most once every
 //   10 minutes; "Send to watch now" on the phone at most once a minute. Otherwise what the phone
 //   already has is sent.
-// - When the watch reconnects, the latest weather is sent again (even with no new fetch).
+// - When the watch reconnects, the latest weather is sent again (even with no new fetch; 0.8.2: with
+//   no network too, fetching first only when it's old and the phone is online).
 // Plain Kotlin with the Android parts behind WatchTransport, so every rule is unit tested.
 // Created By Shane BlackbuRn
 package io.github.shanebl030glitch.rbsbweather.watchlink
@@ -105,6 +106,8 @@ class WatchSync(
     private val store: LinkStateStore,
     private val clock: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = {},
+    /** 0.8.2: is the phone online? A reconnect with no network sends what the phone has without trying to fetch. */
+    private val online: () -> Boolean = { true },
 ) {
     companion object {
         const val WATCH_FETCH_GAP_MS = 10 * 60_000L       // a watch's refresh request fetches at most this often
@@ -137,8 +140,9 @@ class WatchSync(
         val age = fc?.let { now - it.fetchedAt } ?: Long.MAX_VALUE
         val intervalMs = s.watchLink.intervalMinutes * 60_000L
         val wantFetch = when (reason) {
-            Reason.PERIODIC -> age >= intervalMs - PERIODIC_EARLY_MS
-            Reason.RECONNECT -> age >= intervalMs
+            // 0.8.2: at 15 minutes, 2 minutes' grace (as the refresh alarm), so the two never fetch 10 minutes apart
+            Reason.PERIODIC -> age >= intervalMs - (if (intervalMs <= 15 * 60_000L) 2 * 60_000L else PERIODIC_EARLY_MS)
+            Reason.RECONNECT -> age >= intervalMs && online()
             Reason.WATCH_REQUEST -> age >= WATCH_FETCH_GAP_MS && now - st.lastWatchFetchAt >= WATCH_FETCH_GAP_MS
             Reason.MANUAL -> now - st.lastManualFetchAt >= MANUAL_FETCH_GAP_MS
             Reason.FORECAST, Reason.CHECKS, Reason.SETTINGS -> fc == null

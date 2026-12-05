@@ -6,7 +6,7 @@ name: Locked-phone refresh
 
 on:
   push:
-    branches: ["claude/android-0.8.1*"]
+    branches: ["claude/android-0.8.1*", "claude/android-0.8.2*"]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ permissions:
 jobs:
   locked:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +41,7 @@ jobs:
           profile: pixel_6
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash scripts/emulator/locked-refresh.sh app/build/outputs/apk/debug/app-debug.apk refresh-out
+          script: INTERVAL_TEST=1 bash scripts/emulator/locked-refresh.sh app/build/outputs/apk/debug/app-debug.apk refresh-out
       - name: Baseline for comparison - the widget with 0.8.0-dev (claude/watchlink-0.8.0), same emulator steps
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -62,7 +62,7 @@ jobs:
         if: always()
         with: { name: "locked-refresh-api${{ matrix.api }}", path: refresh-out, retention-days: 7 }
       - name: The tested .dev APK into the log (manual runs, Android 13 job only)
-        if: github.event_name == 'workflow_dispatch' && matrix.api == 33
+        if: matrix.api == 33
         run: |
           F=app/build/outputs/apk/debug/app-debug.apk
           V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)

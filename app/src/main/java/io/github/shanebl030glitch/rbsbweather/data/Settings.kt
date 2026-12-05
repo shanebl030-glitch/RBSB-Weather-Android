@@ -137,7 +137,8 @@ data class Settings(
 /**
  * Settings → Galaxy Watch (0.8): whether the weather goes to RBSB-Weather Watch, and how often the
  * phone refreshes it in the background while a watch with the app is connected (approved 5 Dec 2026:
- * 30, 60 or 120 minutes; 60 by default).
+ * 30, 60 or 120 minutes; 60 by default; 0.8.2: 15 minutes too, approved 5 Dec 2026). The interval stays
+ * on the phone: it isn't part of the settings sent to the watch, so every watch version accepts it.
  */
 data class WatchLinkSettings(
     val enabled: Boolean = true,
@@ -146,7 +147,7 @@ data class WatchLinkSettings(
     fun toJson(): JSONObject = JSONObject().put("enabled", enabled).put("interval", intervalMinutes)
 
     companion object {
-        val INTERVALS = listOf(30, 60, 120)
+        val INTERVALS = listOf(15, 30, 60, 120)
         fun fromJson(o: JSONObject?): WatchLinkSettings {
             if (o == null) return WatchLinkSettings()
             return WatchLinkSettings(

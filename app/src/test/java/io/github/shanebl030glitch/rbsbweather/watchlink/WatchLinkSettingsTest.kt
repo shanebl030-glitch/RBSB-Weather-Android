@@ -10,7 +10,7 @@ import org.junit.Test
 class WatchLinkSettingsTest {
     @Test fun `defaults are on, every 60 minutes`() {
         assertEquals(WatchLinkSettings(true, 60), Settings().watchLink)
-        assertEquals(listOf(30, 60, 120), WatchLinkSettings.INTERVALS)
+        assertEquals(listOf(15, 30, 60, 120), WatchLinkSettings.INTERVALS)     // 0.8.2: 15 added (approved 5 Dec 2026)
     }
 
     @Test fun `saved and read back`() {

@@ -100,7 +100,11 @@ fun WatchScreen(state: UiState, model: AppModel, modifier: Modifier = Modifier) 
         Choice("Refresh in the background while a watch is connected",
             WatchLinkSettings.INTERVALS.map { it to when (it) { 60 -> "Every hour (recommended)"; 120 -> "Every 2 hours"; else -> "Every $it minutes" } },
             w.intervalMinutes) { model.setWatchLink(w.copy(intervalMinutes = it)) }
-        Text("With no watch connected, the background refresh does nothing and uses no data. Weather the watch already has is never sent again.",
+        Text("While a watch is connected, the phone refreshes the weather in the background at this interval or at " +
+            "\"Refresh the weather\", whichever is shorter, also while the phone is locked, and sends it to the watch straight away. " +
+            "Android decides the exact moment to save battery, so it can sometimes be a few minutes later.",
+            fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("With no watch connected, the watch's background refresh does nothing and uses no data. Weather the watch already has is never sent again.",
             fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         Text("On the watch, the weather is marked as ageing after 45 minutes, outdated after 3 hours, and clearly old after 12 hours.",
             fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))

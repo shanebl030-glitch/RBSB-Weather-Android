@@ -224,6 +224,21 @@ fun SettingsScreen(state: UiState, model: AppModel, modifier: Modifier = Modifie
     }
 }
 
+/** 0.8.2: last refresh (saved on the phone), last hand-off to the watch, next refresh. Times only: never the weather or the place. */
+fun backgroundSummary(ctx: android.content.Context): List<String> = try {
+    val f = java.text.SimpleDateFormat("d MMM HH:mm:ss", java.util.Locale.UK)
+    val g = io.github.shanebl030glitch.rbsbweather.AppGraph.get(ctx)
+    val s = g.settings()
+    val fc = s.widgetPlace()?.let { g.repo.cached(it) }
+    val link = io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink.stateStore(ctx).load()
+    val next = io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.nextAt(ctx)
+    listOfNotNull(
+        "Last weather refresh: " + (fc?.takeIf { it.fetchedAt > 0 }?.let { f.format(java.util.Date(it.fetchedAt)) + " (" + it.source + ")" } ?: "none yet"),
+        if (s.watchLink.enabled) "Last handed to the watch: " + (if (link.lastSentAt > 0) f.format(java.util.Date(link.lastSentAt)) else "not yet") else null,
+        if (next > 0) "Next background refresh: about " + f.format(java.util.Date(next)) else null,
+    )
+} catch (e: Exception) { emptyList() }
+
 /**
  * 0.8.1: whether Android lets the weather refresh while the phone is locked (for the widget, the
  * status-bar temperature and the Galaxy Watch). With battery optimisation on ("Optimised" on
@@ -241,7 +256,10 @@ fun BackgroundUpdatesCard() {
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
     val free = remember(tick) { io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.unrestricted(ctx) }
-    val recent = remember(tick) { io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.lastLines(ctx, 3) }
+    // 0.8.2: the last refresh, the last hand-off to the watch, the next refresh, and the detailed log
+    var showLog by remember { mutableStateOf(false) }
+    val recent = remember(tick, showLog) { io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.lastLines(ctx, if (showLog) 120 else 6) }
+    val summary = remember(tick) { backgroundSummary(ctx) }
     Card(Modifier.fillMaxWidth().padding(top = 16.dp).testTag("backgroundUpdates")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Updates while the phone is locked", fontWeight = FontWeight.Bold)
@@ -262,9 +280,14 @@ fun BackgroundUpdatesCard() {
                 Text("On Samsung phones you can also choose Settings → Apps → ${ctx.applicationInfo.loadLabel(ctx.packageManager)} → " +
                     "Battery → Unrestricted, and check it isn't in Battery → Background usage limits → Sleeping apps.", fontSize = 12.sp)
             }
+            summary.forEach { Text(it, fontSize = 12.sp, modifier = Modifier.testTag("backgroundSummary")) }
             if (recent.isNotEmpty()) {
-                Text("Recent background refreshes:", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(if (showLog) "Refresh log (newest last):" else "Recent background refreshes:", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 recent.forEach { Text(it, fontSize = 12.sp) }
+                TextButton(onClick = { showLog = !showLog }, modifier = Modifier.testTag("refreshLog")) {
+                    Text(if (showLog) "Show less" else "Show the refresh log")
+                }
+                Text("\"Handed to Wear OS\" means the phone passed the weather on; the watch's \"Updated … ago\" shows it arrived.", fontSize = 11.sp)
             }
         }
     }
