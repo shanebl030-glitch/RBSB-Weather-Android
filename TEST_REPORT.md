@@ -2,6 +2,22 @@
 
 Created By Shane BlackbuRn
 
+## 0.8.1-dev: updates while the phone is locked (5 Dec 2026, not released)
+
+Branch `claude/android-0.8.1`; app code as of 1b98f50 (later commits change only the emulator test). Development build "RBSB-Weather dev", versionCode 18, test key. Delivered APK: `rbsb-weather-android_0.8.1-dev_debug.apk`, SHA-256 `2bcce360b85f5d3e200135081a0f039557555c9ccd907aeaba347afadbaa71d8` (run 47476243871, commit 2203669, same app code).
+
+| Check | Result |
+|---|---|
+| Build and test (run 47474529020) | **286 of 286 tests passed** (277 plus 9 new `WeatherRefreshTest`); lint and both builds passed; sync module identical |
+| Earlier runs on this branch | Failed; fixed at the cause: test setup (AppGraph per test; waiting for the worker), and a product bug, the version comparison ("0.8.1-dev" read as 0.8.0), found by the existing `SixTest` |
+| Locked phone in deep Doze, emulators Android 13 and 14 (runs 47472073255, 47473085813, 47474529045, 47476243871) | **Passed:** the weather was fetched while locked and idle ("phone idle" logged), about 1–2 minutes after the alarm, with battery optimisation on; with and without the widget placed; no crash or ANR |
+| Standby bucket "rare" | Not reached: with the widget placed, Android kept the app in the active bucket (observation) |
+| Widget text in the locked-phone test | Placeholder before and after locking. **0.8.0-dev showed the same** in the same steps (run 47476243871 baseline), so it's how the test places the widget, not 0.8.1. The widget redraw isn't verified on an emulator; the real check is Shane's phone |
+| Widget check (run 47474529087) | Passed: no flicker; taps with the app closed, in the background or backed out of; playback clean |
+| Watch link, emulator walk-through | Passed |
+| Stability audit (run 47474529036) | **Still running when delivered: result to follow, not counted as passed** |
+| Shane's A22 (Samsung battery management, a real locked period) | **Not yet tested** |
+
 ## 0.8.0-dev: live weather to the Galaxy Watch (5 Dec 2026, not released)
 
 Branch `claude/android-0.8.0` (= `claude/watchlink-0.8.0`), commit 34a4302. Development build "RBSB-Weather dev" (`…rbsbweather.dev`, versionCode 17, test key).

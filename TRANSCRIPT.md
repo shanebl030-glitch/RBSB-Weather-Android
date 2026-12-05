@@ -705,3 +705,7 @@ Done (0.8.1, branch `claude/android-0.8.1`): an allow-while-idle alarm and an ex
 
 Created By Shane BlackbuRn
 
+Results (5 Dec, about 17:20): all tests pass (286), and the emulators fetched the weather while locked in deep Doze on Android 13 and 14. CI also found a real bug, fixed in this branch: the version comparison read "0.8.1-dev" as 0.8.0. In the emulator test the widget showed its placeholder text, and 0.8.0-dev did the same, so that comes from the test setup; the widget redraw is to be checked on Shane's phone. Delivered `rbsb-weather-android_0.8.1-dev_debug.apk` (SHA-256 2bcce360…) with a test guide. The stability audit was still running.
+
+Created By Shane BlackbuRn
+
