@@ -735,3 +735,13 @@ Created By Shane BlackbuRn
 Measured (5 Dec, about 19:00 to 21:30): on Android 13 and 14 emulators locked in forced deep Doze at 15 minutes, every refresh handed the weather to the watch inside its job, with the phone idle and no crash. But Android held the ordinary allow-while-idle alarm back 5 to 11 minutes: gaps of 20:29 and 17:14 (Android 13) and 26:13 and 15:03 (Android 14) even with battery Unrestricted. With battery optimised, there were longer gaps and, on Android 14, no network for the app after about 25 minutes (the retries went 5, 10, 15 minutes as designed). Android's rules let apps exempted from battery optimisation set exact allow-while-idle alarms without any permission, so with Unrestricted the refresh alarm is now exact (no new permission; inexact as before otherwise). The emulator test's interval parser was fixed (an alarm logged during a running refresh had split it in two). The emulator walk-through was cancelled once because the emulator itself disappeared (infrastructure); it was re-run.
 
 Created By Shane BlackbuRn
+
+## 6 Dec 2026 (to about 00:45): 0.8.2-dev tested and delivered
+
+Final code 46009b6. Build and test 293/293; Watch link, widget check passed; stability passed on Android 10, 12 (re-run after a Maven Central HTTP 429), 15, the Nexus 5 (every check, memory included) and the tablet. Android 14 stability was inconclusive: the emulator's own launcher stopped responding hundreds of times (environment), random use passed. The standalone emulator walk-through hung in CI three times on 0.8.2 and once on an unchanged-0.8.1 control (environment); the same walk-through passed on 0.8.2 inside the stability jobs.
+
+Measured at 15 minutes, locked in deep Doze, battery Unrestricted: Android 14 refreshed at 15:00, 15:01 and 15:00 with the exact alarm; Android 13 at 15:00, then 23:07 (one exact alarm not delivered; the 15-minute check refreshed). Every refresh handed the weather to the watch inside its job. With battery optimised: about 28-minute gaps and no internet after 20–25 minutes of deep Doze.
+
+Delivered: rbsb-weather-android_0.8.2-dev_debug.apk (SHA-256 a9348b5e…6b94, versionCode 19, test key; no new permissions or components), with install, changelog, test report, device test and diagnostics guides. Next: Shane's test on his A22 and Galaxy Watch6 Classic. Not merged, signed or released.
+
+Created By Shane BlackbuRn

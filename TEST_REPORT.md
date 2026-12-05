@@ -2,6 +2,94 @@
 
 Created By Shane BlackbuRn
 
+## 0.8.2-dev: the watch about every 15 minutes while the phone is locked (5–6 Dec 2026, not released)
+
+**Code tested:** app code at **46009b6**. The commit before it, 54fc83d, has the same app code; 46009b6 adds a fix to one unit test.
+**Delivered APK:** built and tested by Watch link run 47507704217:
+- file `rbsb-weather-android_0.8.2-dev_debug.apk`, 32,133,489 bytes;
+- SHA-256 `a9348b5e148fc325f85bab53c866631e76e708c8bb0b65f64b34bca97cde6b94`.
+
+### 1. The APK itself (checked after collection)
+
+| Check | Result |
+|---|---|
+| Size and SHA-256 equal CI's | Yes |
+| Package / name / version | `io.github.shanebl030glitch.rbsbweather.dev` / "RBSB-Weather dev" / 0.8.2-dev, versionCode 19 |
+| Signing certificate | SHA-256 `a9618b32…e87c`, the test key (same as 0.8.1-dev and RBSB-Weather Watch 0.1.4-dev) |
+| Zip integrity | OK (206 entries) |
+| Compared with 0.8.1-dev | **No permissions, services, receivers or activities added or removed** (12 / 5 / 14 / 3) |
+
+### 2. Automated suites (CI)
+
+| Suite | Run | Result |
+|---|---|---|
+| Build and test | 47499484345 | **PASS: 293 of 293 tests** (286 in 0.8.1, plus 7 new), lint, debug and release builds |
+| Watch link (push) | 47499484370 | **PASS**: shared sync module identical to the watch's; payloads; the `.dev` app beside a 0.7.3 stand-in (stand-in untouched); a Wear OS 6 emulator's real receiver accepted the phone's data |
+| Watch link (dispatch, APK) | 47507704217 | **PASS**, and the delivered APK |
+| Widget check (Android 12, 14) | 47499484373 | **PASS** |
+| Stability audit | 47499484296 | Lint, Android 10, **12** (re-run), 15, tablet and **Nexus 5: PASS**, every check including memory (§4). Android 12 and 14 first failed before testing: Maven Central refused a download (HTTP 429, infrastructure); re-run once. Android 14 re-run: ****inconclusive**: the emulator's own launcher ("Pixel Launcher") stopped responding 396 times from the first screen (environment, as in A6); random use (5 rounds × 2,500 events) passed with no app crash or ANR; the audit was cut off by the 170-minute limit. Not counted as passed** |
+| Emulator walk-through (standalone, Android 14) | 47485575153, 47499091574, 47499484339 | **Not completed: CI environment.** The emulator stopped answering adb mid-run (no crash log; a 0-byte screenshot); the job then hit its 80-minute limit. **Control:** the same job on unchanged 0.8.1 code (run 47506780295) also hung, with "Pixel Launcher isn't responding" repeatedly. **The same 42-step walk-through script passed on 0.8.2** inside the stability jobs on Android 10, 12 and 15, globe rotate and drag included |
+| Locked-phone refresh | 47499484401 | Android 14 **PASS**; Android 13 **FAIL** on the 20-minute rule (§3) |
+
+**New unit tests:**
+- `WeatherRefreshTest`:
+  - the hand-off runs in the same call, after the save and before the widget;
+  - each step is logged once, in order, to the second, without weather or place;
+  - retries after 5, 10 and 15 minutes, and the reset after a success;
+  - the watch interval shortens the refresh only while a watch is connected;
+  - the alarm is exact only with battery Unrestricted;
+  - "scheduled" is logged only when the time moves.
+- `WatchSyncTest`:
+  - a reconnect without network sends cached weather without fetching;
+  - a 15-minute periodic run never fetches 10 minutes apart.
+- `WatchLinkSettingsTest`: 15 minutes is a valid watch interval.
+
+Three existing tests were updated because the approved requirements changed (the 15-minute interval, a 400-line log, the watch hand-off). No assertion was weakened.
+
+### 3. Measured refresh intervals (emulators, phone locked, screen off, forced deep Doze, 15 minutes)
+
+Every refresh in every round below handed the weather to the watch **inside the same background job**, after it was saved and before the job ended, **with the phone idle**. There was no crash or ANR. These emulators have no Wear OS, so the hand-off says "Wear OS isn't available on this phone". That shows the step ran, **not** delivery. Delivery is checked on Shane's devices.
+
+**Battery Unrestricted (the recommended setting), 48 minutes, the app's own alarms only:**
+
+| Build | Android 13 gaps | Android 14 gaps |
+|---|---|---|
+| Inexact alarm (run 47490913311) | 20:29, 17:14 (the alarm came 5½ min late) | 26:13, 15:03 (the alarm came 11 min late) |
+| **0.8.2, exact alarm** (run 47499484401) | **15:00, 23:07**: the third alarm (due 09:12:02) never fired; the 15-minute backstop check refreshed at 09:20:09 | **15:00, 15:01, 15:00: PASS** (4 refreshes, every alarm on the second) |
+
+**Battery optimised (Android's default), 33 minutes, measured only:**
+
+| Run | Android 13 | Android 14 |
+|---|---|---|
+| 47490913311 | gap 28:08; 1 attempt with no internet | 1 refresh; 2 attempts with no internet |
+| 47499484401 | gap 28:10; 1 attempt with no internet | 1 refresh; 2 attempts with no internet |
+| 47485575159 (first run) | gaps 21:19, 13:47 | 1 refresh; 3 attempts with no internet (retries after 5, 10, 15 min as designed) |
+
+**Conclusions (interpretation):**
+- With **Unrestricted**, the exact alarm gives on-time 15-minute refreshes on Android 14. On Android 13 one exact alarm was not delivered in deep Doze. The cause is unknown; there was one sample. The backstop limited the gap to 23 minutes.
+- With battery **optimised**, Android holds the alarm back, and after about 20–25 minutes of deep Doze it blocks the app's internet. Gaps of about 28 minutes or more follow. This is an operating-system restriction, and it's why "Unrestricted" is recommended.
+- Forced deep Doze on an emulator is harsher than normal use: a real phone has maintenance windows and lighter idle stages. **The A22 test is the real measure.**
+
+### 4. Stability audit memory (held after a trim, MB, rounds 6 / 12 / 18)
+
+| Android 10 | Android 12 | Android 15 | Nexus 5 | Tablet |
+|---|---|---|---|---|
+| 144 / 140 / 142 | 151 / 153 / 152 | 155 / 155 / 155 | 151 / 151 / 150 | 233 / 236 / 234 |
+
+All "memory levels off". No crash or ANR in random use.
+
+### 5. Not tested (needs Shane's devices)
+
+- Delivery to and display on the Galaxy Watch6 Classic.
+- Samsung's battery management on the A22.
+- Real Bluetooth and network interruptions, restarts, battery use, and a night of normal use.
+
+The physical-device test guide covers these.
+
+### 6. Status
+
+**Development build for Shane's device test. Not approved, not merged, not released.**
+
 ## 0.8.1-dev: updates while the phone is locked (5 Dec 2026, not released)
 
 Branch `claude/android-0.8.1`; app code as of 1b98f50 (later commits change only the emulator test). Development build "RBSB-Weather dev", versionCode 18, test key. Delivered APK: `rbsb-weather-android_0.8.1-dev_debug.apk`, SHA-256 `2bcce360b85f5d3e200135081a0f039557555c9ccd907aeaba347afadbaa71d8` (run 47476243871, commit 2203669, same app code).
