@@ -37,7 +37,10 @@ object Updates {
 
     /** -1, 0 or 1, comparing dotted numbers (2.10.0 is newer than 2.9.0). */
     fun compareVersions(a: String, b: String): Int {
-        val x = a.split(".").map { it.toIntOrNull() ?: 0 }; val y = b.split(".").map { it.toIntOrNull() ?: 0 }
+        // each part's leading digits: a development build "0.8.1-dev" is 0.8.1 (0.8.1: "1-dev" was read as 0,
+        // so "0.8.1-dev" counted as 0.8.0; release numbers have no suffix and compare as before)
+        fun parts(v: String) = v.split(".").map { p -> p.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
+        val x = parts(a); val y = parts(b)
         for (i in 0 until maxOf(x.size, y.size)) {
             val d = (x.getOrElse(i) { 0 }).compareTo(y.getOrElse(i) { 0 })
             if (d != 0) return d

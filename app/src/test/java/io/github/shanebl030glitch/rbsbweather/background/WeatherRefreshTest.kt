@@ -109,10 +109,12 @@ class WeatherRefreshTest {
         assertTrue("about 20 minutes: $delay", delay in 19 * min..21 * min)
         val alarm = shadowOf(am).nextScheduledAlarm
         assertNotNull(alarm)
-        assertEquals(AlarmManager.ELAPSED_REALTIME_WAKEUP, prop(alarm!!, "getType", "type") as Int)
-        assertEquals(true, prop(alarm, "isAllowWhileIdle", "allowWhileIdle"))
-        val at = prop(alarm, "getTriggerAtMs", "triggerAtTime") as Long
-        assertTrue(Math.abs(at - (SystemClock.elapsedRealtime() + delay)) < 5_000)
+        val type = prop(alarm!!, "getType", "type"); val idle = prop(alarm, "isAllowWhileIdle", "allowWhileIdle")
+        val at = (prop(alarm, "getTriggerAtMs", "triggerAtTime") as Number).toLong()
+        val seen = "type=$type allowWhileIdle=$idle at=$at elapsed=${SystemClock.elapsedRealtime()} delay=$delay"
+        assertEquals(seen, AlarmManager.ELAPSED_REALTIME_WAKEUP, (type as Number).toInt())
+        assertEquals(seen, true, idle)
+        assertTrue(seen, Math.abs(at - (SystemClock.elapsedRealtime() + delay)) < 5_000)
         val target = shadowOf(prop(alarm, "getOperation", "operation") as android.app.PendingIntent).savedIntent
         assertEquals(RefreshAlarmReceiver::class.java.name, target.component!!.className)
         assertEquals(WeatherRefresh.ACTION_ALARM, target.action)
@@ -137,7 +139,14 @@ class WeatherRefreshTest {
         // the job needs a network: with the test's network constraint met it runs and logs what it did
         val wd = WorkManagerTestInitHelper.getTestDriver(app)!!
         wd.setAllConstraintsMet(infos[0].id)
-        assertEquals(WorkInfo.State.SUCCEEDED, WorkManager.getInstance(app).getWorkInfoById(infos[0].id).get()!!.state)
+        // the worker is a coroutine (Dispatchers.IO): wait for it to finish
+        var state = WorkManager.getInstance(app).getWorkInfoById(infos[0].id).get()!!.state
+        val until = System.currentTimeMillis() + 15_000
+        while (!state.isFinished && System.currentTimeMillis() < until) {
+            Thread.sleep(50); shadowOf(android.os.Looper.getMainLooper()).idle()
+            state = WorkManager.getInstance(app).getWorkInfoById(infos[0].id).get()!!.state
+        }
+        assertEquals(WorkInfo.State.SUCCEEDED, state)
         assertTrue(WeatherRefresh.lastLines(app, 5).joinToString().contains("background refresh: not due"))
         // a stray broadcast with another action does nothing
         RefreshAlarmReceiver().onReceive(app, Intent("something.else"))

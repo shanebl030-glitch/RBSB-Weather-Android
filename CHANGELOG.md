@@ -22,6 +22,7 @@ A separate app from RBSB-Weather for the desktop, with its own versions.
 - **A fetch for the watch** now redraws the widget and the status-bar temperature.
 - **The alarm is set again** after a restart or an app update.
 - **Settings → Updates while the phone is locked** shows whether battery optimisation limits background updates, with **Allow updates while locked** (Android asks you to confirm), Samsung's Unrestricted setting, and the last background refreshes.
+- **Fixed: a development build's version comparison.** "0.8.1-dev" was read as 0.8.0, because "1-dev" isn't a number, so the update check would have offered release 0.8.1 to a 0.8.1-dev build. It now reads each part's leading digits. Release versions have no suffix and are unaffected. Found by the existing updater test (SixTest) when the version became 0.8.1.
 - New permissions: `RECEIVE_BOOT_COMPLETED`, and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (used only when you tap the button).
 - versionCode 18, version 0.8.1 (`.dev` build "RBSB-Weather dev"; production 0.7.3 untouched).
 

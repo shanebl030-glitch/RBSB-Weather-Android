@@ -51,6 +51,10 @@ class UpdatesTest {
         assertNull(Updates.versionFromTag("latest")); assertNull(Updates.versionFromTag("v1.2.3-beta"))
         assertTrue(Updates.compareVersions("2.10.0", "2.9.0") > 0); assertEquals(0, Updates.compareVersions("1.0", "1.0.0"))
         assertTrue(Updates.compareVersions("0.5.2", "0.6.0") < 0)
+        // a development build's suffix doesn't change its number (0.8.1: "0.8.1-dev" was read as 0.8.0)
+        assertEquals(0, Updates.compareVersions("0.8.1", "0.8.1-dev"))
+        assertTrue(Updates.compareVersions("0.8.1", "0.8.0-dev") > 0)
+        assertTrue(Updates.compareVersions("0.7.3", "0.8.1-dev") < 0)
     }
 
     @Test fun readsGitHubsReleaseReply() {
