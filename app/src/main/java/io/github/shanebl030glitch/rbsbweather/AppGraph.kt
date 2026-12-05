@@ -11,6 +11,8 @@ import io.github.shanebl030glitch.rbsbweather.data.Watch
 import io.github.shanebl030glitch.rbsbweather.data.Http
 import io.github.shanebl030glitch.rbsbweather.data.KeyStore
 import io.github.shanebl030glitch.rbsbweather.data.ProviderManager
+import io.github.shanebl030glitch.rbsbweather.data.CountingHttp
+import io.github.shanebl030glitch.rbsbweather.data.RequestStats
 import io.github.shanebl030glitch.rbsbweather.data.Settings
 import io.github.shanebl030glitch.rbsbweather.data.WeatherRepository
 import io.github.shanebl030glitch.rbsbweather.ui.SettingsStore
@@ -41,7 +43,10 @@ class AppGraph private constructor(context: Context) {
     fun settings(): Settings = liveSettings?.invoke() ?: Settings.fromJson(store.load())
     /** Set by the open app (0.7): the background check hands a new 📍 My location to it instead of writing the settings itself. */
     @Volatile var onHere: ((io.github.shanebl030glitch.rbsbweather.data.Place) -> Unit)? = null
-    val providers = ProviderManager(Http.default, PrefsKeys(context), ::settings)
+    // 0.8.3: the weather providers' requests are counted (host only), for Settings and the tests
+    val providers = ProviderManager(CountingHttp(Http.default), PrefsKeys(context), ::settings).also {
+        RequestStats.file = File(context.filesDir, "weather-requests.txt")
+    }
     val repo = WeatherRepository({ providers.chain() }, ForecastCache(File(context.filesDir, "forecasts")),
         { settings().recovery })
     init {

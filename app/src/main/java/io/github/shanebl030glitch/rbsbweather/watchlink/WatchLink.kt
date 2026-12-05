@@ -49,7 +49,9 @@ object WatchLink {
         return WatchSync(
             settings = { g.settings() },
             cached = { g.repo.cached(it) },
-            fetch = { g.repo.fetch(it) },
+            // 0.8.3: through the background refresh's shared download, so the watch link and the refresh
+            // alarm never download the same weather at the same time (it reuses a fresh download)
+            fetch = { io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.fetchShared(ctx, it) },
             shown = { p, s, fc -> g.watch.alertsFor(p, s, fc) },
             transport = transport,
             store = stateStore(ctx),
@@ -177,7 +179,7 @@ class WatchSyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         // any send from the other runs (a send there means the background job's hand-off didn't happen)
         if (o.sent || reason == Reason.RECONNECT || reason == Reason.WATCH_REQUEST || reason == Reason.MANUAL)
             io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.log(applicationContext,
-                "watch sync [${label(reason)}]: " + WatchLink.describe(applicationContext, o) + (if (o.fetched) " (fetched new weather first)" else ""))
+                "watch sync [${label(reason)}]: " + WatchLink.describe(applicationContext, o))    // 0.8.3: the download (or reuse) has its own lines
         // the background interval can change with the watch's connection (0.8.2): set the next alarm again
         io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.schedule(applicationContext)
         return Result.success()          // never retried in a loop: the next trigger or period tries again

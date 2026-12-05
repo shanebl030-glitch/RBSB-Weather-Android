@@ -252,6 +252,60 @@ class WeatherRefreshTest {
         assertEquals(1, shadowOf(am).scheduledAlarms.size)                              // replaced, not added
     }
 
+    // 0.8.3 (Shane's phone log, 6 Dec 2026): the refresh alarm and the watch link's own job started in the
+    // same second and both downloaded. One download, then reuse, whichever comes first.
+    @Test fun theAlarmJobAndTheWatchLinkNeverDownloadTheSameWeatherTwice() {
+        settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 15))
+        val downloads = java.util.concurrent.atomic.AtomicInteger()
+        val slowFetch = { _: io.github.shanebl030glitch.rbsbweather.data.Place ->
+            downloads.incrementAndGet(); Thread.sleep(400); fc(System.currentTimeMillis()).also { saveForecast(it) } }
+        for (alarmFirst in listOf(true, false)) {
+            downloads.set(0)
+            saveForecast(fc(System.currentTimeMillis() - 20 * min))                     // due for both
+            var watchGot: Forecast? = null; var alarm = ""
+            val a = Thread { alarm = WeatherRefresh.refreshIfDue(app, slowFetch, redraw = { _: Context -> Unit }, handOff = { _: Context -> "test" }) }
+            val w = Thread { watchGot = WeatherRefresh.fetchShared(app, AUCKLAND, fetch = slowFetch) }
+            if (alarmFirst) { a.start(); Thread.sleep(100); w.start() } else { w.start(); Thread.sleep(100); a.start() }
+            a.join(5000); w.join(5000)
+            assertEquals("one download (alarm first: $alarmFirst)", 1, downloads.get())
+            assertEquals(WeatherRefresh.lastLines(app, 1).isNotEmpty(), true)
+            if (alarmFirst) {
+                assertEquals("fetched", alarm)
+                assertTrue(WeatherRefresh.lastLines(app, 20).any { it.contains("weather reused [watch link]") && it.contains("no new request") })
+            } else assertTrue(alarm, alarm.startsWith("not due"))                       // the watch link's download is reused
+            assertTrue(watchGot != null && watchGot!!.fetchedAt == AppGraph.get(app).repo.cached(AUCKLAND)!!.fetchedAt)
+        }
+    }
+
+    @Test fun theWatchLinkDownloadsWhenTheWeatherIsOlderThanTwoMinutes() {
+        settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 15))
+        val now = System.currentTimeMillis()
+        var downloads = 0
+        val fetch = { _: io.github.shanebl030glitch.rbsbweather.data.Place -> downloads++; fc(now).also { saveForecast(it) } }
+        saveForecast(fc(now - 90_000L))
+        WeatherRefresh.fetchShared(app, AUCKLAND, fetch = fetch, now = { now })
+        assertEquals(0, downloads)                                                       // 90 s old: reused
+        saveForecast(fc(now - 3 * min))
+        WeatherRefresh.fetchShared(app, AUCKLAND, fetch = fetch, now = { now })
+        assertEquals(1, downloads)
+        assertTrue(WeatherRefresh.lastLines(app, 3).any { it.contains("refresh started [watch link]") })
+        assertTrue(WeatherRefresh.lastLines(app, 3).any { it.contains("weather provider: OK") && it.contains("0 requests sent") })  // a fake fetch sends none
+    }
+
+    @Test fun aFailedFetchIsLoggedWholeAndCleaned() {
+        settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 15))
+        val now = System.currentTimeMillis()
+        saveForecast(fc(now - 20 * min))
+        val msg = "Couldn't get the weather. Tomorrow.io: Couldn't reach the weather service (https://api.tomorrow.io/v4/x?apikey=SECRETKEY123&location=-36.85,174.76).  ·  " +
+            "Open-Meteo: The weather service took too long to answer.  ·  MET Norway: The weather service had a problem (HTTP 503)."
+        val r = WeatherRefresh.refreshIfDue(app, { throw io.github.shanebl030glitch.rbsbweather.data.WeatherException(msg) }, { now }, { _: Context -> Unit }, handOff = { _: Context -> "" })
+        val line = WeatherRefresh.lastLines(app, 1).single()
+        assertTrue(line, line.contains("Open-Meteo: The weather service took too long to answer.") && line.contains("MET Norway: The weather service had a problem (HTTP 503)."))
+        assertFalse(line.contains("SECRETKEY123") || line.contains("-36.85") || line.contains("https://"))
+        assertTrue(line.contains("failure 1 in a row"))
+        assertTrue(r.contains("MET Norway") && !r.contains("SECRETKEY123"))
+    }
+
     @Test fun theNextRefreshIsLoggedOnlyWhenItsTimeMoves() {
         settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 15))
         saveForecast(fc(System.currentTimeMillis()))

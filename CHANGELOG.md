@@ -4,6 +4,31 @@ Created By Shane BlackbuRn
 
 A separate app from RBSB-Weather for the desktop, with its own versions.
 
+## 0.8.3 – in development (branch `claude/android-0.8.3`, not released)
+
+**One background download for everything; clear, safe error messages; no attempts without a key.** From Shane's 0.8.2 phone test (6 Dec 2026), which passed: 3 hours locked, refreshes every 13:13 to 18:05 minutes (average 15:27), and the watch showed live weather and a live wind warning.
+
+### Found (from his log and the code)
+- **Duplicate downloads.** At 08:44, 09:15, 09:30, 09:46, 10:01 and 10:31, the refresh alarm and the watch link's own 15-minute job started in the same second and both downloaded the weather. The watch link called the weather service directly, outside the background refresh's one-at-a-time rule.
+- **Error messages cut off** at 120 characters ("… Open-Meteo: The"), so the actual reason was lost.
+- **A primary provider without its key was still tried** on every refresh, by design ("so a missing key is reported"). Shane's primary is Tomorrow.io without a key, so every failure message started with a Tomorrow.io key complaint. No network request was sent for it.
+
+### Changed
+- **One shared background download.** The watch link's downloads go through the same gate as the refresh (`WeatherRefresh.fetchShared`): one at a time, and a job that arrives during a download, or within 2 minutes of one, reuses that weather ("weather reused … no new request"). The lock covers only deciding and downloading, never the hand-off to the watch, so the two jobs can't wait on each other. The watch still gets each new forecast straight away. Manual refresh in the app, "Send to watch now", reconnects and the retries work as before. A watch-link request within 2 minutes of a download gets that weather.
+- **Real request counts.** The weather providers' HTTP client counts every request as it's sent, by service (host name only). The refresh log says how many each download sent ("1 request sent"). Settings → Updates while the phone is locked shows **Weather requests today** per service.
+- **Whole, cleaned error messages.** Up to 600 characters (was 120). Web addresses, key=value parameters, your saved API keys and coordinate pairs are removed before anything is logged.
+- **Providers without a key are skipped, the primary too.** They aren't asked at all, so there are no attempts and no misleading errors; your choice and order are kept, and the service is used as soon as its key is saved. Weather Providers shows "no key yet: skipped until one is saved", and the Settings card lists the skipped services. If every chosen service needs a key and none has one, Open-Meteo is used.
+- No new permissions, services or notifications. versionCode 20, version 0.8.3 (`.dev`). Production 0.7.3 and RBSB-Weather Watch 0.1.4-dev are unaffected (no change to what's sent to the watch).
+
+### Tests
+- `WeatherRefreshTest`:
+  - the alarm job and the watch link never download twice, whichever starts first (real threads, a slow fake download);
+  - weather under 2 minutes old is reused, older is downloaded;
+  - a failed fetch is logged whole and cleaned.
+- `RequestStatsTest`: requests counted by service before they're sent (failures too), kept by host only; messages keep their detail and lose addresses, keys and positions.
+- `ProvidersTest` and `AppModelTest` updated to the new rule (a keyless primary is skipped, not attempted), with more checks: preferences kept, order kept once keys exist, the Open-Meteo fallback, saved keys for cleaning.
+- Emulator locked-phone test: in every 15-minute round, the requests the app counted as sent must equal the requests the log reports, and the strict round needs exactly one request per refresh.
+
 ## 0.8.2 – in development (branch `claude/android-0.8.2`, not released)
 
 **The Galaxy Watch gets new weather about every 15 minutes while the phone is locked.** Shane, 5 Dec 2026: the watch should keep getting updated weather every 15 minutes with the phone locked, the screen off and the app closed. Investigated first (handover `24`); items 1–5 approved at 18:37.

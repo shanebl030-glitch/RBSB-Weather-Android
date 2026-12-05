@@ -92,7 +92,7 @@ private fun ProviderCard(info: ProviderInfo, state: UiState, model: AppModel) {
                         pos > 0 -> "Backup $pos"
                         else -> "Not used"
                     } + when {
-                        info.needsKey && !hasKey -> " · no key yet"
+                        info.needsKey && !hasKey -> " · no key yet: skipped until one is saved"
                         info.needsKey -> " · key saved"
                         else -> " · no key needed"
                     }, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary,

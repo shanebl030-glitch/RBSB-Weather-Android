@@ -6,7 +6,7 @@ name: Locked-phone refresh
 
 on:
   push:
-    branches: ["claude/android-0.8.1*", "claude/android-0.8.2*"]
+    branches: ["claude/android-0.8.1*", "claude/android-0.8.2*", "claude/android-0.8.3*"]
   workflow_dispatch:
 
 permissions:

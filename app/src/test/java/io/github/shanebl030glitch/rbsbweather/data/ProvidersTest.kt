@@ -264,9 +264,20 @@ class ProvidersTest {
         val keys = MemoryKeys()
         var s = Settings(providers = listOf("tomorrow", "visualcrossing", "open-meteo"))
         val pm = ProviderManager(FakeHttp { "" }, keys, { s })
-        assertEquals(listOf("tomorrow", "open-meteo"), pm.chain().map { it.id })   // primary kept; keyless backup skipped
+        // 0.8.3 (Shane, 6 Dec 2026): a provider without its key is skipped, the primary too; the choice stays saved
+        assertEquals(listOf("open-meteo"), pm.chain().map { it.id })
+        assertEquals(listOf("Tomorrow.io", "Visual Crossing"), pm.skippedForNoKey())
+        assertEquals(listOf("tomorrow", "visualcrossing", "open-meteo"), s.providers)       // preferences untouched
         keys.set("visualcrossing", "abcdef123456")
-        assertEquals(listOf("tomorrow", "visualcrossing", "open-meteo"), pm.chain().map { it.id })
+        assertEquals(listOf("visualcrossing", "open-meteo"), pm.chain().map { it.id })
+        keys.set("tomorrow", "tomorrowkey123")
+        assertEquals(listOf("tomorrow", "visualcrossing", "open-meteo"), pm.chain().map { it.id })  // order kept once keys exist
+        assertEquals(emptyList<String>(), pm.skippedForNoKey())
+        assertEquals(listOf("tomorrowkey123", "abcdef123456").toSet(), pm.savedKeys().toSet())
+        // only keyed providers, none with a key: Open-Meteo (free, no key) keeps the weather working
+        keys.set("tomorrow", null); keys.set("visualcrossing", null)
+        s = s.copy(providers = listOf("tomorrow", "weatherapi"))
+        assertEquals(listOf("open-meteo"), pm.chain().map { it.id })
         assertTrue(pm.provider("tomorrow") === pm.provider("tomorrow"))          // one object per service
         assertNull(pm.provider("nope"))
         s = s.copy(providers = listOf("met.no"))

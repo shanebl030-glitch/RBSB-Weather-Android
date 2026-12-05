@@ -745,3 +745,13 @@ Measured at 15 minutes, locked in deep Doze, battery Unrestricted: Android 14 re
 Delivered: rbsb-weather-android_0.8.2-dev_debug.apk (SHA-256 a9348b5e…6b94, versionCode 19, test key; no new permissions or components), with install, changelog, test report, device test and diagnostics guides. Next: Shane's test on his A22 and Galaxy Watch6 Classic. Not merged, signed or released.
 
 Created By Shane BlackbuRn
+
+## 6 Dec 2026 (10:45 to about 13:00): 0.8.2 passed on Shane's phone; 0.8.3
+
+Shane tested 0.8.2-dev on his Galaxy A22 and Watch6 Classic: locked from 07:27 to 10:30, refreshes 13:13 to 18:05 minutes apart (average 15:27), automatic recovery after a failure at 08:59:59, the watch showing "Updated just now" and a live Orange Strong Wind Warning for Upper Hutt. Watch battery 100% → 93% over the observed part. Hand-offs to Wear OS are not counted as confirmed receipts; what he saw on the watch is.
+
+Found in his log: the refresh alarm and the watch link's own job sometimes downloaded at the same moment (two requests); error messages cut at 120 characters; Tomorrow.io (his primary, no key) attempted on every refresh. Shane asked for these to be fixed before release, as 0.8.3-dev.
+
+Done (branch `claude/android-0.8.3`): the watch link downloads through the background refresh's shared, one-at-a-time gate and reuses a download under 2 minutes old; real request counts at the HTTP layer (log and Settings); whole error messages up to 600 characters, cleaned of addresses, keys and positions; providers without a key skipped (the primary too), preferences kept, Open-Meteo as the last resort. Tests for each; the emulator test compares the requests the app counted with those the log reports.
+
+Created By Shane BlackbuRn

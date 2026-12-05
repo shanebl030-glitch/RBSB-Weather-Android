@@ -57,14 +57,26 @@ class ProviderManager(
     fun hasKey(id: String) = !keys.get(id).isNullOrBlank()
 
     /**
-     * The chain to ask: the primary always (so a missing key is reported), backups only when
-     * they can work (a backup without its key is skipped quietly).
+     * The chain to ask, in the user's order. 0.8.3 (Shane, 6 Dec 2026: no attempts or misleading
+     * errors for providers without a key): a provider that needs a key and has none is skipped,
+     * the primary too; the user's choice is kept in the settings, and Weather Providers shows
+     * "no key yet: skipped". If that leaves nothing to ask, Open-Meteo (free, no key) is used so the
+     * weather keeps working.
      */
     fun chain(): List<Provider> {
         val ids = settings().providers
-        return ids.mapIndexedNotNull { i, id ->
-            val info = providerInfo(id) ?: return@mapIndexedNotNull null
-            if (i > 0 && info.needsKey && !hasKey(id)) null else provider(id)
+        val usable = ids.mapNotNull { id ->
+            val info = providerInfo(id) ?: return@mapNotNull null
+            if (info.needsKey && !hasKey(id)) null else provider(id)
         }
+        return if (usable.isEmpty() && ids.isNotEmpty()) listOf(openMeteo) else usable
     }
+
+    /** 0.8.3: the chosen providers that are skipped for want of a key (names, in order). */
+    fun skippedForNoKey(): List<String> = settings().providers.mapNotNull { id ->
+        providerInfo(id)?.takeIf { it.needsKey && !hasKey(id) }?.name
+    }
+
+    /** 0.8.3: the saved keys, so messages can be cleaned of them before they're logged. */
+    fun savedKeys(): List<String> = listOf("openweather", "weatherapi", "visualcrossing", "tomorrow", "wunderground").mapNotNull { keys.get(it) }
 }

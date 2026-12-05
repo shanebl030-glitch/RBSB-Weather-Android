@@ -30,6 +30,8 @@ shot() { n=$((n+1)); timeout 30 adb exec-out screencap -p > "$OUT/$(printf %02d 
 dump() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 20 adb shell cat /sdcard/ui.xml > "$OUT/ui.xml" 2>/dev/null; }
 tap() { for _ in 1 2 3 4 5 6; do dump; if xy=$(python3 "$HERE/find.py" "$OUT/ui.xml" "$1" "${2:-exact}"); then adb shell input tap $xy; echo "tapped '$1'"; return 0; fi; sleep 2; done; echo "(not found: '$1')"; return 1; }
 rlog() { timeout 10 adb exec-out run-as $PKG cat files/refresh-log.txt 2>/dev/null; }
+# 0.8.3: today's weather requests as the app counted them when sending (host and count per line, after the date)
+rstats() { timeout 10 adb exec-out run-as $PKG cat files/weather-requests.txt 2>/dev/null | awk 'NR>1 {s+=$2} END {print s+0}'; }
 fetched_at() { timeout 10 adb exec-out run-as $PKG sh -c 'cat files/forecasts/forecast-*.json' 2>/dev/null | grep -o '"fetchedAt":[0-9]*' | head -1 | cut -d: -f2; }
 idle_state() { timeout 10 adb shell dumpsys deviceidle get deep | tr -d '\r'; }
 crashes() { timeout 20 adb logcat -d -b crash 2>/dev/null | grep -A12 "Process: $PKG" | head -20; timeout 20 adb logcat -d 2>/dev/null | grep -E "ANR in $PKG" | head -3; }
@@ -142,6 +144,7 @@ interval_round() {
   adb shell am broadcast -n $RCV -a io.github.shanebl030glitch.rbsbweather.test.INTERVAL --ei phone 15 --ei watch 15 >/dev/null
   adb shell am broadcast -n $RCV -a io.github.shanebl030glitch.rbsbweather.test.AGE --ei minutes 180 >/dev/null
   local START_LINE; START_LINE=$(rlog | wc -l)
+  local REQ0; REQ0=$(rstats)
   adb shell dumpsys battery unplug
   adb shell input keyevent KEYCODE_SLEEP; sleep 3
   adb shell dumpsys deviceidle force-idle | tr -d '\r'
@@ -154,10 +157,14 @@ interval_round() {
   done
   echo "phone stayed in deep Doze (IDLE) for the whole round: $([ $NOT_IDLE = 0 ] && echo yes || echo "no ($NOT_IDLE checks not IDLE)")"
   rlog | tail -n +$((START_LINE + 1)) > "$OUT/interval-log-$label.txt"
+  local REQ1; REQ1=$(rstats)
+  echo "weather requests counted by the app during the round: $((REQ1 - REQ0)) ($REQ0 -> $REQ1)"
   echo "--- refresh log during the round ($label)"; cat "$OUT/interval-log-$label.txt"
-  python3 - "$OUT/interval-log-$label.txt" "$strict" <<'PY' || FAIL=1
+  python3 - "$OUT/interval-log-$label.txt" "$strict" "$((REQ1 - REQ0))" <<'PY' || FAIL=1
 import sys, re, datetime as dt
 strict = sys.argv[2] == "strict"
+counted = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3].lstrip("-").isdigit() else None
+logged_requests = 0; per_ok = []
 lines = [l.rstrip("\n") for l in open(sys.argv[1], encoding="utf-8", errors="replace") if l.strip()]
 def t(l):
     m = re.match(r"(\d{1,2} \w{3}) (\d\d:\d\d:\d\d)  (.*)", l)
@@ -174,8 +181,14 @@ for tm, what in ev:
     elif what.startswith("refresh started"):
         if cur is not None and "start" in cur: cur = {}
         cur = (cur or {}); cur["start"] = tm; cur["trigger"] = what.split("[")[-1].rstrip("]")
-    elif what.startswith("weather provider: OK") and cur is not None: cur["ok"] = tm
-    elif what.startswith("weather provider: FAILED"): failed.append((tm, what[25:110])); cur = None
+    elif what.startswith("weather provider: OK") and cur is not None:
+        cur["ok"] = tm
+        m = re.search(r"(\d+) requests? sent", what)
+        if m: logged_requests += int(m.group(1)); per_ok.append(int(m.group(1)))
+    elif what.startswith("weather provider: FAILED"):
+        m = re.search(r"\((\d+) requests? sent\)", what)
+        if m: logged_requests += int(m.group(1))
+        failed.append((tm, what[25:140])); cur = None
     elif what.startswith("background refresh: not due"): cur = None
     elif what.startswith("saved on the phone: weather from") and cur is not None: cur["saved"] = tm
     elif what.startswith("watch: ") and cur is not None: cur["watch"] = tm; cur["watch_text"] = what
@@ -198,7 +211,11 @@ print("INTERVAL: alarms set for: " + ", ".join(a for _, a in scheduled))
 print("INTERVAL: alarms fired at: " + ", ".join(a.strftime("%H:%M:%S") for a in alarms))
 if jobs: print("INTERVAL: watch step said: " + jobs[-1].get("watch_text", "?"))
 print(f"INTERVAL: {len(jobs)} refreshes, {len(failed)} failed attempts; gaps between saves: " + (", ".join("%d:%02d" % divmod(g, 60) for g in gaps) or "none"))
+print(f"INTERVAL: weather requests: {counted if counted is not None else '?'} counted by the app (as sent), {logged_requests} reported in the log; per successful refresh: {per_ok}")
+if counted is not None and counted >= 0 and counted != logged_requests:
+    ok = False; print("INTERVAL: FAIL: the app sent a different number of weather requests from what the log reports")
 if strict:
+    if any(n != 1 for n in per_ok): ok = False; print("INTERVAL: FAIL: a refresh needed more than one weather request")
     if len(jobs) < 3: ok = False; print("INTERVAL: FAIL: fewer than 3 refreshes in the round")
     if any(g > 20 * 60 for g in gaps): ok = False; print("INTERVAL: FAIL: a gap longer than 20 minutes")
     print("INTERVAL: " + ("PASS: refreshes about every 15 min, each handed to the watch inside its background job, phone locked and idle" if ok else "FAIL"))

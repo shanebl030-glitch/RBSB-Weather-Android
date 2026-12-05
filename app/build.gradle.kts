@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.shanebl030glitch.rbsbweather"
         minSdk = 29                     // Android 10 and newer
         targetSdk = 35
-        versionCode = 19                // 16 is the signed 0.7.2.1 rollback build; 17 was 0.8.0-dev, 18 0.8.1-dev
-        versionName = "0.8.2"
+        versionCode = 20                // 16 is the signed 0.7.2.1 rollback build; 17 was 0.8.0-dev, 18 0.8.1-dev, 19 0.8.2-dev
+        versionName = "0.8.3"
     }
 
     signingConfigs {

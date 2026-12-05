@@ -39,6 +39,15 @@
 //   battery optimisation ("Unrestricted", or this app's Allow button) may set EXACT allow-while-idle
 //   alarms without any extra permission (Android's rules for exact alarms), so then the refresh alarm
 //   is exact; otherwise it stays inexact, as before. No new permission.
+//
+// 0.8.3 (Shane, 6 Dec 2026, after his phone test: one weather retrieval for the app, widget,
+// status-bar temperature and watch; no duplicate requests): his log showed the refresh alarm and
+// the watch link's own 15-minute job starting in the same second and both downloading. Now every
+// background download goes through fetchShared(): one at a time, and a job that arrives while
+// another is downloading (or within 2 minutes of a download) reuses that weather instead of asking
+// again. The lock is held only while deciding and downloading, never while handing the weather to
+// the watch, so the two jobs can't wait on each other. The log says how many requests each
+// download actually sent (counted at the HTTP layer) and keeps whole, cleaned error messages.
 // Created By Shane BlackbuRn
 package io.github.shanebl030glitch.rbsbweather.background
 
@@ -85,8 +94,11 @@ object WeatherRefresh {
     const val TRIGGER_ALARM = "alarm job"
     const val TRIGGER_CHECK = "15-minute check"
     const val TRIGGER_WIDGET = "widget"
+    const val TRIGGER_WATCH = "watch link"
     private const val INPUT_TRIGGER = "trigger"
     private const val PREFS = "rbsb-refresh"
+    /** 0.8.3: weather downloaded this recently is reused by a background job instead of asking again. */
+    const val REUSE_MS = 2 * 60_000L
 
     /**
      * How old the widget's weather may get while the app is closed: the refresh setting ("only when I
@@ -235,39 +247,78 @@ object WeatherRefresh {
                      redraw: (Context) -> Any? = { redrawNow(it) },
                      trigger: String = TRIGGER_CHECK,
                      handOff: (Context) -> String = { handOffNow(it) }): String {
-        // one refresh at a time: the alarm's job and the 15-minute check can start together, and the
-        // second then finds the forecast fresh instead of fetching it again
-        synchronized(fetchLock) {
-            val g = AppGraph.get(ctx)
-            val s = g.settings()
-            val place = s.widgetPlace() ?: return "no place"
+        val g = AppGraph.get(ctx)
+        val s = g.settings()
+        val place = s.widgetPlace() ?: return "no place"
+        // one download at a time (0.8.3: shared with the watch link's own job): the second finds the
+        // forecast fresh instead of fetching it again. The lock covers only deciding and downloading.
+        val new: Forecast = synchronized(fetchLock) {
             val fc = g.repo.cached(place)
             val watch = watchConnected(ctx)
             if (!due(s, fc, now(), watch)) return "not due (${(now() - fc!!.fetchedAt) / 60_000} min old)"
             log(ctx, "refresh started [$trigger]")
-            val t0 = SystemClock.elapsedRealtime()
-            val new = try {
-                fetch(place)                       // saved, and handed to the watch link (repo.onFetched)
+            try {
+                fetchLogged(ctx, place, fetch, intervalMs(s, watch))   // saved, and handed to the watch link (repo.onFetched)
             } catch (e: Exception) {
-                val n = failures(ctx) + 1
-                setFailures(ctx, n)
-                val msg = (e.message ?: e.javaClass.simpleName).take(120)
-                log(ctx, "weather provider: FAILED ($msg); failure $n in a row, next try in about " +
-                    "${retryDelayMs(n, intervalMs(s, watch)) / 60_000} min")
-                return "fetch failed: $msg"
+                return "fetch failed: " + cleanFor(ctx, e.message ?: e.javaClass.simpleName)
             }
+        }
+        val saved = try { g.repo.cached(place) } catch (e: Exception) { null }
+        log(ctx, if (saved != null && saved.fetchedAt == new.fetchedAt) "saved on the phone: weather from ${clock(new.fetchedAt)}"
+                 else "saved on the phone: NOT confirmed (the saved forecast is older)")
+        // the watch first (its objective: new weather while the phone is locked), then the widget
+        if (s.watchLink.enabled) log(ctx, "watch: " + handOff(ctx)) else log(ctx, "watch: sending is turned off")
+        val r = redraw(ctx)
+        log(ctx, "widget: " + (r as? String ?: "updated"))
+        return "fetched"
+    }
+
+    /**
+     * 0.8.3: a background download for [place] by another job (the watch link): reuses weather
+     * downloaded in the last 2 minutes, or waits for a download in progress and reuses it; otherwise
+     * downloads, with the same log lines as a refresh. The caller sends it on.
+     */
+    fun fetchShared(ctx: Context, place: io.github.shanebl030glitch.rbsbweather.data.Place, trigger: String = TRIGGER_WATCH,
+                    fetch: (io.github.shanebl030glitch.rbsbweather.data.Place) -> Forecast = { AppGraph.get(ctx).repo.fetch(it) },
+                    now: () -> Long = System::currentTimeMillis): Forecast = synchronized(fetchLock) {
+        val g = AppGraph.get(ctx)
+        val fc = g.repo.cached(place)
+        if (fc != null && fc.fetchedAt > 0 && now() - fc.fetchedAt in 0 until REUSE_MS) {
+            log(ctx, "weather reused [$trigger]: downloaded ${(now() - fc.fetchedAt) / 1000} s ago, no new request")
+            return fc
+        }
+        log(ctx, "refresh started [$trigger]")
+        fetchLogged(ctx, place, fetch, intervalMs(g.settings(), watchConnected(ctx)))
+    }
+
+    /** Download with the log lines: provider OK (time, requests sent) or FAILED (whole, cleaned message; the retry count). Call holding [fetchLock]. */
+    private fun fetchLogged(ctx: Context, place: io.github.shanebl030glitch.rbsbweather.data.Place,
+                            fetch: (io.github.shanebl030glitch.rbsbweather.data.Place) -> Forecast, interval: Long): Forecast {
+        val t0 = SystemClock.elapsedRealtime()
+        val before = io.github.shanebl030glitch.rbsbweather.data.RequestStats.onThisThread()
+        try {
+            val new = fetch(place)
             setFailures(ctx, 0)
-            log(ctx, "weather provider: OK, ${new.source.take(40)} (${"%.1f".format((SystemClock.elapsedRealtime() - t0) / 1000.0)} s)")
-            val saved = try { g.repo.cached(place) } catch (e: Exception) { null }
-            log(ctx, if (saved != null && saved.fetchedAt == new.fetchedAt) "saved on the phone: weather from ${clock(new.fetchedAt)}"
-                     else "saved on the phone: NOT confirmed (the saved forecast is older)")
-            // the watch first (its objective: new weather while the phone is locked), then the widget
-            if (s.watchLink.enabled) log(ctx, "watch: " + handOff(ctx)) else log(ctx, "watch: sending is turned off")
-            val r = redraw(ctx)
-            log(ctx, "widget: " + (r as? String ?: "updated"))
-            return "fetched"
+            val n = io.github.shanebl030glitch.rbsbweather.data.RequestStats.onThisThread() - before
+            log(ctx, "weather provider: OK, ${new.source.take(40)} (${"%.1f".format((SystemClock.elapsedRealtime() - t0) / 1000.0)} s; " +
+                "$n request${if (n == 1) "" else "s"} sent)")
+            return new
+        } catch (e: Exception) {
+            val f = failures(ctx) + 1
+            setFailures(ctx, f)
+            val n = io.github.shanebl030glitch.rbsbweather.data.RequestStats.onThisThread() - before
+            log(ctx, "weather provider: FAILED ($n request${if (n == 1) "" else "s"} sent): " + cleanFor(ctx, e.message ?: e.javaClass.simpleName) +
+                "; failure $f in a row, next try in about ${retryDelayMs(f, interval) / 60_000} min")
+            throw e
         }
     }
+
+    /** An error message safe for the log (no addresses, keys or positions), whole up to 600 characters. */
+    private fun cleanFor(ctx: Context, msg: String): String {
+        val keys = try { AppGraph.get(ctx).providers.savedKeys() } catch (e: Exception) { emptyList() }
+        return io.github.shanebl030glitch.rbsbweather.data.cleanMessage(msg, keys)
+    }
+
     private val fetchLock = Any()
 
     /** Is the app exempt from battery optimisation ("Unrestricted" on Samsung)? */

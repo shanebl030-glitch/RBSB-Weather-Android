@@ -204,7 +204,8 @@ class AppModelTest {
         m.makePrimary("weatherapi")
         m.add(AUCKLAND)
         assertEquals("Open-Meteo", m.state.value.forecasts[AUCKLAND.key]?.source)   // primary without a key → backup
-        assertTrue(m.providerStatus("weatherapi").lastError!!.contains("needs an API key"))
+        // 0.8.3: a provider without its key isn't asked at all (no attempt, no error); Weather Providers says it's skipped
+        assertNull(m.providerStatus("weatherapi").lastError)
         m.setKey("weatherapi", "bad key!")
         assertTrue(m.state.value.message!!.contains("doesn't look like an API key"))
         assertNull(keys.get("weatherapi"))

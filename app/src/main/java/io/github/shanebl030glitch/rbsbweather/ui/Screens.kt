@@ -236,6 +236,12 @@ fun backgroundSummary(ctx: android.content.Context): List<String> = try {
         "Last weather refresh: " + (fc?.takeIf { it.fetchedAt > 0 }?.let { f.format(java.util.Date(it.fetchedAt)) + " (" + it.source + ")" } ?: "none yet"),
         if (s.watchLink.enabled) "Last handed to the watch: " + (if (link.lastSentAt > 0) f.format(java.util.Date(link.lastSentAt)) else "not yet") else null,
         if (next > 0) "Next background refresh: about " + f.format(java.util.Date(next)) else null,
+        // 0.8.3: the requests actually sent to weather services today (counted as they're sent), and providers skipped
+        io.github.shanebl030glitch.rbsbweather.data.RequestStats.today().let { m ->
+            "Weather requests today: " + (if (m.isEmpty()) "none" else m.values.sum().toString() + " (" +
+                m.entries.joinToString(", ") { io.github.shanebl030glitch.rbsbweather.data.RequestStats.serviceName(it.key) + " " + it.value } + ")")
+        },
+        g.providers.skippedForNoKey().takeIf { it.isNotEmpty() }?.let { "Skipped, no API key: " + it.joinToString(", ") },
     )
 } catch (e: Exception) { emptyList() }
 
