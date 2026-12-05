@@ -247,7 +247,7 @@ class WeatherRefreshTest {
         app.getSharedPreferences("rbsb-refresh", Context.MODE_PRIVATE).edit().clear().commit()  // log the new kind of alarm
         WeatherRefresh.schedule(app)
         assertTrue(WeatherRefresh.lastLines(app, 1).single(), WeatherRefresh.lastLines(app, 1).single().contains("exact: battery Unrestricted"))
-        val alarm = shadowOf(am).nextScheduledAlarm!!
+        val alarm = shadowOf(am).peekNextScheduledAlarm()!!                             // peek: getNextScheduledAlarm() removes it
         assertEquals(true, prop(alarm, "isAllowWhileIdle", "allowWhileIdle"))
         assertEquals(1, shadowOf(am).scheduledAlarms.size)                              // replaced, not added
     }
