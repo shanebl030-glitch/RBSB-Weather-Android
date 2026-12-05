@@ -18,11 +18,14 @@ A separate app from RBSB-Weather for the desktop, with its own versions.
 - **Real request counts.** The weather providers' HTTP client counts every request as it's sent, by service (host name only). The refresh log says how many each download sent ("1 request sent"). Settings → Updates while the phone is locked shows **Weather requests today** per service.
 - **Whole, cleaned error messages.** Up to 600 characters (was 120). Web addresses, key=value parameters, your saved API keys and coordinate pairs are removed before anything is logged.
 - **Providers without a key are skipped, the primary too.** They aren't asked at all, so there are no attempts and no misleading errors; your choice and order are kept, and the service is used as soon as its key is saved. Weather Providers shows "no key yet: skipped until one is saved", and the Settings card lists the skipped services. If every chosen service needs a key and none has one, Open-Meteo is used.
+- **The in-app refresh loop runs only while the app is on screen.** The emulator test's request count found requests the log didn't show: the "keep the weather fresh while the app is open" loop (every minute, with its own retries after 30 s, 1, 2 and 5 minutes) kept running after Home or locking the phone, as long as Android kept the app in memory, downloading beside the background refresh. It's now tied to the app being visible; in the background, the background refresh alone does this. Opening the app still refreshes as before.
+- **No instant re-try after a failure.** A job that waited while another's download failed doesn't try again in the same moment (the offline round showed two failed attempts in the same second); it waits for its next turn.
 - No new permissions, services or notifications. versionCode 20, version 0.8.3 (`.dev`). Production 0.7.3 and RBSB-Weather Watch 0.1.4-dev are unaffected (no change to what's sent to the watch).
 
 ### Tests
 - `WeatherRefreshTest`:
   - the alarm job and the watch link never download twice, whichever starts first (real threads, a slow fake download);
+  - a job that waited on a failed download doesn't retry in the same moment;
   - weather under 2 minutes old is reused, older is downloaded;
   - a failed fetch is logged whole and cleaned.
 - `RequestStatsTest`: requests counted by service before they're sent (failures too), kept by host only; messages keep their detail and lose addresses, keys and positions.

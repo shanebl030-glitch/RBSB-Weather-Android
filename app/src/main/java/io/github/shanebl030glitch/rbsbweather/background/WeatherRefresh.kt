@@ -256,6 +256,8 @@ object WeatherRefresh {
             val fc = g.repo.cached(place)
             val watch = watchConnected(ctx)
             if (!due(s, fc, now(), watch)) return "not due (${(now() - fc!!.fetchedAt) / 60_000} min old)"
+            // 0.8.3: a job that waited while another's download failed doesn't try again in the same moment
+            justFailed(ctx, now())?.let { return "not retried: a download failed $it s ago (next try at the next alarm)" }
             log(ctx, "refresh started [$trigger]")
             try {
                 fetchLogged(ctx, place, fetch, intervalMs(s, watch))   // saved, and handed to the watch link (repo.onFetched)
@@ -287,8 +289,18 @@ object WeatherRefresh {
             log(ctx, "weather reused [$trigger]: downloaded ${(now() - fc.fetchedAt) / 1000} s ago, no new request")
             return fc
         }
+        justFailed(ctx, now())?.let {
+            log(ctx, "weather not downloaded [$trigger]: a download failed $it s ago (the last weather is used)")
+            throw io.github.shanebl030glitch.rbsbweather.data.WeatherException("A download failed $it s ago; not retried yet.")
+        }
         log(ctx, "refresh started [$trigger]")
         fetchLogged(ctx, place, fetch, intervalMs(g.settings(), watchConnected(ctx)))
+    }
+
+    /** 0.8.3: seconds since a background download failed, if under a minute ago (else null). */
+    private fun justFailed(ctx: Context, now: Long): Long? {
+        val at = try { prefs(ctx).getLong("failedAt", 0) } catch (e: Exception) { 0L }
+        return if (at > 0 && now - at in 0 until 60_000L) (now - at) / 1000 else null
     }
 
     /** Download with the log lines: provider OK (time, requests sent) or FAILED (whole, cleaned message; the retry count). Call holding [fetchLock]. */
@@ -299,6 +311,7 @@ object WeatherRefresh {
         try {
             val new = fetch(place)
             setFailures(ctx, 0)
+            try { prefs(ctx).edit().putLong("failedAt", 0).apply() } catch (e: Exception) { }
             val n = io.github.shanebl030glitch.rbsbweather.data.RequestStats.onThisThread() - before
             log(ctx, "weather provider: OK, ${new.source.take(40)} (${"%.1f".format((SystemClock.elapsedRealtime() - t0) / 1000.0)} s; " +
                 "$n request${if (n == 1) "" else "s"} sent)")
@@ -306,6 +319,7 @@ object WeatherRefresh {
         } catch (e: Exception) {
             val f = failures(ctx) + 1
             setFailures(ctx, f)
+            try { prefs(ctx).edit().putLong("failedAt", System.currentTimeMillis()).apply() } catch (e: Exception) { }
             val n = io.github.shanebl030glitch.rbsbweather.data.RequestStats.onThisThread() - before
             log(ctx, "weather provider: FAILED ($n request${if (n == 1) "" else "s"} sent): " + cleanFor(ctx, e.message ?: e.javaClass.simpleName) +
                 "; failure $f in a row, next try in about ${retryDelayMs(f, interval) / 60_000} min")

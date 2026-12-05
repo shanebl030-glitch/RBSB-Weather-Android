@@ -26,6 +26,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -214,10 +215,11 @@ class WeatherRefreshTest {
         assertEquals(15 * min, WeatherRefresh.retryDelayMs(9, 15 * min))                 // never longer than the interval
         assertEquals(10 * min, WeatherRefresh.delayMs(s, fc(now - 3 * 60 * min), now, failures = 2))
         saveForecast(fc(now - 45 * min))
-        repeat(3) { WeatherRefresh.refreshIfDue(app, { throw RuntimeException("offline") }, { now }, { _: Context -> Unit }, handOff = { _: Context -> "" }) }
+        // a minute apart (0.8.3: a failure isn't retried within a minute by another job)
+        repeat(3) { i -> WeatherRefresh.refreshIfDue(app, { throw RuntimeException("offline") }, { now + i * 61_000L }, { _: Context -> Unit }, handOff = { _: Context -> "" }) }
         assertEquals(3, WeatherRefresh.failures(app))
         assertTrue(WeatherRefresh.lastLines(app, 1).single().contains("failure 3 in a row, next try in about 15 min"))
-        WeatherRefresh.refreshIfDue(app, { fc(now).also { saveForecast(it) } }, { now }, { _: Context -> Unit }, handOff = { _: Context -> "" })
+        WeatherRefresh.refreshIfDue(app, { fc(now).also { saveForecast(it) } }, { now + 4 * 61_000L }, { _: Context -> Unit }, handOff = { _: Context -> "" })
         assertEquals(0, WeatherRefresh.failures(app))
     }
 
@@ -304,6 +306,21 @@ class WeatherRefreshTest {
         assertFalse(line.contains("SECRETKEY123") || line.contains("-36.85") || line.contains("https://"))
         assertTrue(line.contains("failure 1 in a row"))
         assertTrue(r.contains("MET Norway") && !r.contains("SECRETKEY123"))
+    }
+
+    @Test fun aJobThatWaitedOnAFailedDownloadDoesNotRetryInTheSameMoment() {
+        // 0.8.3: the emulator's offline round showed two failed attempts in the same second
+        settings(Settings(places = listOf(AUCKLAND), refreshMinutes = 15))
+        val now = System.currentTimeMillis()
+        saveForecast(fc(now - 20 * min))
+        var tries = 0
+        val failing = { _: io.github.shanebl030glitch.rbsbweather.data.Place -> tries++; throw io.github.shanebl030glitch.rbsbweather.data.WeatherException("No internet connection.") }
+        WeatherRefresh.refreshIfDue(app, failing, { now }, { _: Context -> Unit }, handOff = { _: Context -> "" })
+        assertTrue(WeatherRefresh.refreshIfDue(app, failing, { now + 5_000 }, { _: Context -> Unit }, handOff = { _: Context -> "" }).startsWith("not retried"))
+        try { WeatherRefresh.fetchShared(app, AUCKLAND, fetch = failing, now = { now + 5_000 }); fail() } catch (e: io.github.shanebl030glitch.rbsbweather.data.WeatherException) { }
+        assertEquals(1, tries)
+        WeatherRefresh.refreshIfDue(app, failing, { now + 70_000 }, { _: Context -> Unit }, handOff = { _: Context -> "" })
+        assertEquals(2, tries)                                                          // a minute later it tries again
     }
 
     @Test fun theNextRefreshIsLoggedOnlyWhenItsTimeMoves() {

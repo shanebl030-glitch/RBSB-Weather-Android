@@ -755,3 +755,7 @@ Found in his log: the refresh alarm and the watch link's own job sometimes downl
 Done (branch `claude/android-0.8.3`): the watch link downloads through the background refresh's shared, one-at-a-time gate and reuses a download under 2 minutes old; real request counts at the HTTP layer (log and Settings); whole error messages up to 600 characters, cleaned of addresses, keys and positions; providers without a key skipped (the primary too), preferences kept, Open-Meteo as the last resort. Tests for each; the emulator test compares the requests the app counted with those the log reports.
 
 Created By Shane BlackbuRn
+
+First CI run of 0.8.3 (99c4173): 299/299 tests; Watch link, widget check and the emulator walk-through passed; stability passed on Android 10, 12, 14 (the first conclusive Android 14 pass in 0.8.x) and the tablet; the Nexus 5 and Android 15 were inconclusive (the emulator stopped answering adb). The locked-phone test's new request check failed, usefully: the app counted more weather requests than the background log reported (4 vs 3, and 11 vs 5 and 18 vs 4 while offline). The cause was the in-app "keep fresh" loop running after the app left the screen, with its own retries. It now runs only while the app is visible. A job no longer retries in the same second after another's failure. Re-tested.
+
+Created By Shane BlackbuRn

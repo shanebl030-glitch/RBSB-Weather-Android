@@ -197,7 +197,7 @@ for tm, what in ev:
         cur["end"] = tm; cur["idle"] = "(phone idle)" in what or "15-minute check" in what; jobs.append(cur); cur = None
 def s(a, b): return int((b - a).total_seconds()) % 86400 if a and b else None
 print("INTERVAL: refresh  trigger          alarm     started   provider  saved     watch     widget    end       idle  gap since last save")
-prev = None; gaps = []; ok = True
+prev = None; gaps = []; ok = True; handoff_ok = True
 for i, j in enumerate(jobs, 1):
     f = lambda k: j[k].strftime("%H:%M:%S") if j.get(k) else "--:--:--"
     gap = s(prev, j.get("saved")) if prev else None
@@ -205,7 +205,7 @@ for i, j in enumerate(jobs, 1):
     prev = j.get("saved") or prev
     print(f"INTERVAL: {i:7d}  {j.get('trigger','?')[:15]:15s}  {f('alarm')}  {f('start')}  {f('ok')}  {f('saved')}  {f('watch')}  {f('widget')}  {f('end')}  {'yes' if j['idle'] else 'no ':3s}   {('%d min %02d s' % divmod(gap, 60)) if gap is not None else '(first)'}")
     if not (all(j.get(k) for k in ("saved", "watch", "end")) and j["saved"] <= j["watch"] <= j["end"]):
-        ok = False; print(f"INTERVAL: refresh {i}: the watch hand-off was NOT inside the job")
+        ok = False; handoff_ok = False; print(f"INTERVAL: refresh {i}: the watch hand-off was NOT inside the job")
 for tm, why in failed: print(f"INTERVAL: failed attempt {tm.strftime('%H:%M:%S')}: {why}")
 print("INTERVAL: alarms set for: " + ", ".join(a for _, a in scheduled))
 print("INTERVAL: alarms fired at: " + ", ".join(a.strftime("%H:%M:%S") for a in alarms))
@@ -220,8 +220,9 @@ if strict:
     if any(g > 20 * 60 for g in gaps): ok = False; print("INTERVAL: FAIL: a gap longer than 20 minutes")
     print("INTERVAL: " + ("PASS: refreshes about every 15 min, each handed to the watch inside its background job, phone locked and idle" if ok else "FAIL"))
 else:
-    print("INTERVAL: MEASURED ONLY (battery optimised: Android may hold alarms and network back; not a pass/fail check). "
-          + ("Every refresh that ran handed the weather over inside its job." if ok else "A refresh's hand-off was NOT inside its job: FAIL"))
+    print("INTERVAL: MEASURED ONLY (battery optimised: Android may hold alarms and network back; the interval isn't a pass/fail check). "
+          + ("Every refresh that ran handed the weather over inside its job." if handoff_ok else "A refresh's hand-off was NOT inside its job: FAIL")
+          + ("" if ok or not handoff_ok else " The request count did not match: FAIL"))
 sys.exit(0 if ok else 1)
 PY
   adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 2

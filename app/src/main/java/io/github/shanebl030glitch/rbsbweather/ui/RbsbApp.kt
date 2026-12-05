@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,14 +48,21 @@ fun RbsbApp(model: AppModel) {
     LaunchedEffect(state.message) {
         state.message?.let { snack.showSnackbar(it); model.messageShown() }
     }
-    // keep the weather fresh while the app is open (checks each minute; refreshes when it's due)
+    // keep the weather fresh while the app is open (checks each minute; refreshes when it's due).
+    // 0.8.3: only while the app is on screen. The loop used to keep running after Home or locking the
+    // phone, as long as Android kept the app in memory, downloading on its own schedule (and retrying
+    // every 30 s to 5 min when offline) beside the background refresh, unlogged; the emulator test's
+    // request count found it. In the background, the background refresh alone does this.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
         model.refreshAll()
         model.checkWatch()
-        while (true) {
-            delay(60_000)
-            model.refresh()
-            model.checkWatch()                   // warnings and quakes, when their check is due
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                delay(60_000)
+                model.refresh()
+                model.checkWatch()               // warnings and quakes, when their check is due
+            }
         }
     }
 
