@@ -42,6 +42,22 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash scripts/emulator/locked-refresh.sh app/build/outputs/apk/debug/app-debug.apk refresh-out
+      - name: Baseline for comparison - the widget with 0.8.0-dev (claude/watchlink-0.8.0), same emulator steps
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git fetch -q origin claude/watchlink-0.8.0 && git worktree add -q ../base FETCH_HEAD
+          (cd ../base && ./gradlew --no-daemon -q :app:assembleDebug) && cp ../base/app/build/outputs/apk/debug/app-debug.apk base-080.apk && sha256sum base-080.apk
+      - name: Baseline widget on Android API ${{ matrix.api }} (0.8.0-dev)
+        if: github.event_name == 'workflow_dispatch'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: WIDGET_ONLY=1 bash scripts/emulator/locked-refresh.sh base-080.apk base-out
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "locked-refresh-api${{ matrix.api }}", path: refresh-out, retention-days: 7 }

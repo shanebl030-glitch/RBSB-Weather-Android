@@ -64,7 +64,15 @@ texts = [m.group(1) for m in re.finditer(r'<node [^>]*text="([^"]+)"[^>]*package
 print(" | ".join(texts) if texts else "(no widget text found)")
 PY
 }
-echo "widget shows before: $(widget_updated)"
+sleep 15; echo "widget shows before (15 s after placing): $(widget_updated)"
+widget_report() {   # what Android's widget service and the app's log say about the widget
+  echo "--- appwidget service: our provider and widget ids"
+  timeout 20 adb shell dumpsys appwidget 2>/dev/null | tr -d '\r' | grep -B2 -A8 "$PKG" | grep -E "provider|id=|Widget|views|hostId|appWidgetId" | head -20
+  echo "--- the app's widget log"
+  timeout 20 adb logcat -d 2>/dev/null | grep -E "RBSB-Weather|RBSBRefresh|TextNotDrawn|MainThreadText" | grep -v "Provider info" | head -40 | cut -c1-220
+}
+widget_report
+if [ "${WIDGET_ONLY:-0}" = 1 ]; then echo "RESULT: WIDGET-ONLY RUN"; exit 0; fi
 echo "--- alarm after setup"; timeout 20 adb shell dumpsys alarm | grep -B1 -A3 "$PKG" | grep -E "ELAPSED|RTC|tag=|origWhen|ALLOW_WHILE_IDLE|flags" | head -6
 rlog | tail -3
 
@@ -113,6 +121,7 @@ echo "standby bucket now: $B (10 active, 20 working set, 30 frequent, 40 rare, 4
 [ "$B" = 40 ] || echo "NOTE: Android didn't keep the app in 'rare'; this round is in bucket $B"
 round "bucket-$B"
 
+widget_report
 C=$(crashes); [ -n "$C" ] && { echo "--- crash or ANR ---"; echo "$C"; FAIL=1; } || echo "no crash or ANR"
 timeout 20 adb logcat -d 2>/dev/null | grep -E "RBSBRefresh|Widget|RBSB-Weather" | tail -15 | cut -c1-200
 echo "--- refresh log"; rlog
