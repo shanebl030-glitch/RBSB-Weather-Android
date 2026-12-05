@@ -45,11 +45,11 @@ WIDGET=no
 for attempt in 1 2 3; do
   adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 2
   adb shell input swipe 540 1250 540 1250 1500; sleep 2
-  tap "Widgets" >/dev/null || continue
+  tap "Widgets" || continue
   sleep 3; tap "Search" starts >/dev/null || tap "Search widgets" starts >/dev/null; sleep 1
   adb shell input text RBSB; sleep 3; adb shell input keyevent KEYCODE_ESCAPE 2>/dev/null; sleep 1
   dump
-  xy=$(python3 "$HERE/find.py" "$OUT/ui.xml" "RBSB-Weather with 5 days") || { tap "RBSB-Weather" starts >/dev/null; sleep 2; dump; xy=$(python3 "$HERE/find.py" "$OUT/ui.xml" "RBSB-Weather with 5 days") || continue; }
+  xy=$(python3 "$HERE/find.py" "$OUT/ui.xml" "RBSB-Weather dev with 5 days") || { tap "RBSB-Weather" starts >/dev/null; sleep 2; dump; xy=$(python3 "$HERE/find.py" "$OUT/ui.xml" "RBSB-Weather dev with 5 days") || continue; }
   set -- $xy; timeout 20 adb shell input draganddrop $1 $(( $2 - 120 )) 540 700 2500 2>/dev/null || timeout 20 adb shell input swipe $1 $(( $2 - 120 )) 540 700 4000
   sleep 4; dump; for b in "Add" "ADD" "Add automatically" "Create"; do python3 "$HERE/find.py" "$OUT/ui.xml" "$b" >/dev/null && tap "$b" >/dev/null; done
   adb shell input keyevent KEYCODE_HOME; sleep 4; dump
@@ -103,8 +103,14 @@ round() {   # $1 = label
 
 timeout 20 adb logcat -c
 round active
-adb shell am set-standby-bucket $PKG rare 2>/dev/null; echo "standby bucket: $(adb shell am get-standby-bucket $PKG | tr -d '\r') (10=active, 40=rare)"
-round rare
+# "rare": an app not opened for days. Android may move a just-used app straight back, so set it,
+# make the app inactive, and report the bucket actually in force (the round is labelled with it).
+adb shell am set-inactive $PKG true 2>/dev/null
+adb shell am set-standby-bucket $PKG 40 2>&1 | tr -d '\r'
+B=$(adb shell am get-standby-bucket $PKG | tr -d '\r ')
+echo "standby bucket now: $B (10 active, 20 working set, 30 frequent, 40 rare, 45 restricted)"
+[ "$B" = 40 ] || echo "NOTE: Android didn't keep the app in 'rare'; this round is in bucket $B"
+round "bucket-$B"
 
 C=$(crashes); [ -n "$C" ] && { echo "--- crash or ANR ---"; echo "$C"; FAIL=1; } || echo "no crash or ANR"
 timeout 20 adb logcat -d 2>/dev/null | grep -E "RBSBRefresh|Widget|RBSB-Weather" | tail -15 | cut -c1-200
