@@ -206,6 +206,7 @@ fun SettingsScreen(state: UiState, model: AppModel, modifier: Modifier = Modifie
             model.setUnits(u.copy(clock = it)) }
         Choice("Refresh the weather", REFRESH_CHOICES.map { it to (if (it == 0) "Only when I pull down" else "When it's over $it minutes old") },
             s.refreshMinutes) { model.setRefreshMinutes(it) }
+        BackgroundUpdatesCard()
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Animated sky", fontWeight = FontWeight.Bold)
@@ -220,6 +221,52 @@ fun SettingsScreen(state: UiState, model: AppModel, modifier: Modifier = Modifie
             fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
         SwitchRow("Check for updates", "Once a day, ask GitHub whether there's a newer RBSB-Weather for Android. Nothing installs without you.",
             s.updateCheck, "updateSwitch") { model.setUpdateCheck(it) }
+    }
+}
+
+/**
+ * 0.8.1: whether Android lets the weather refresh while the phone is locked (for the widget, the
+ * status-bar temperature and the Galaxy Watch). With battery optimisation on ("Optimised" on
+ * Samsung), Android may hold the refresh back for hours while the phone lies still; the button asks
+ * Android to allow it (Android asks you to confirm). The last background refreshes are listed.
+ */
+@Composable
+fun BackgroundUpdatesCard() {
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    val free = remember(tick) { io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.unrestricted(ctx) }
+    val recent = remember(tick) { io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.lastLines(ctx, 3) }
+    Card(Modifier.fillMaxWidth().padding(top = 16.dp).testTag("backgroundUpdates")) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Updates while the phone is locked", fontWeight = FontWeight.Bold)
+            if (free) {
+                Text("Allowed: the widget, the status-bar temperature and the Galaxy Watch get new weather in the background, " +
+                    "at the refresh setting above.", fontSize = 13.sp)
+            } else {
+                Text("Limited by battery optimisation: Android may hold the refresh back while the phone lies still, so the widget " +
+                    "and the watch can show older weather until you unlock the phone.", fontSize = 13.sp)
+                TextButton(onClick = {
+                    val pkg = ctx.packageName
+                    val ask = android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        android.net.Uri.parse("package:$pkg"))
+                    try { ctx.startActivity(ask) } catch (e: Exception) {
+                        try { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e2: Exception) { }
+                    }
+                }, modifier = Modifier.testTag("allowBackground")) { Text("Allow updates while locked") }
+                Text("On Samsung phones you can also choose Settings → Apps → ${ctx.applicationInfo.loadLabel(ctx.packageManager)} → " +
+                    "Battery → Unrestricted, and check it isn't in Battery → Background usage limits → Sleeping apps.", fontSize = 12.sp)
+            }
+            if (recent.isNotEmpty()) {
+                Text("Recent background refreshes:", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                recent.forEach { Text(it, fontSize = 12.sp) }
+            }
+        }
     }
 }
 

@@ -31,7 +31,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         notify = { notices, s -> Notifier.post(app, notices, s.alerts.redAlarm); Widgets.updateAll(app) },
         onTempNotification = { Widgets.updateTempNotification(app) },     // built on the widget thread; its text drawn by MainThreadText
         onWidgetPlace = { Widgets.updateAll(app) },
-        onSettingsSaved = { s -> io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink.onSettings(app, s) })
+        onSettingsSaved = { s -> io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink.onSettings(app, s)
+            io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.schedule(app) })   // 0.8.1: a new refresh interval or widget place
 
     init {
         graph.liveSettings = { model.settingsNow }
@@ -57,6 +58,7 @@ class MainActivity : ComponentActivity() {
         io.github.shanebl030glitch.rbsbweather.ui.earth.EarthRender.init(applicationContext.assets)
         Notifier.channels(this)
         ChecksWorker.schedule(this)
+        io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.schedule(this)   // 0.8.1: refreshes while the phone is locked
         io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink.schedule(this, AppGraph.get(this).settings())   // 0.8.0
         askForNotifications()
         handle(intent)

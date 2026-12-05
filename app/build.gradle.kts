@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.shanebl030glitch.rbsbweather"
         minSdk = 29                     // Android 10 and newer
         targetSdk = 35
-        versionCode = 17                // 16 is the signed 0.7.2.1 rollback build, so 0.8.0 must be above it
-        versionName = "0.8.0"
+        versionCode = 18                // 16 is the signed 0.7.2.1 rollback build; 17 was 0.8.0-dev
+        versionName = "0.8.1"
     }
 
     signingConfigs {
@@ -87,6 +87,7 @@ dependencies {
     testImplementation("org.json:json:20240303")          // the real org.json for JVM tests
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.work:work-testing:2.10.1")        // 0.8.1: the background refresh job
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

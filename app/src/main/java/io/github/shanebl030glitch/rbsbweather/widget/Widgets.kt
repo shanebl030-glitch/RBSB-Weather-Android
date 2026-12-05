@@ -2,8 +2,8 @@
 // with the mini forecast (looping frames, see WidgetFrames), the place with its provider, "↻ time"
 // top right (amber when old), the temperature, conditions and high/low. Resize it like the
 // desktop's Size menu (small shows 1–2 days, medium 3–5, large up to 7). Tap to open the app.
-// They update when the app does, and by themselves about every 30 minutes when the weather is
-// older than the refresh setting. Created By Shane BlackbuRn
+// They update when the app does, and in the background when the weather is older than the refresh
+// setting, also while the phone is locked (0.8.1, background/WeatherRefresh). Created By Shane BlackbuRn
 package io.github.shanebl030glitch.rbsbweather.widget
 
 import android.app.PendingIntent
@@ -24,7 +24,10 @@ import java.util.concurrent.Executors
 abstract class BaseWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pending = goAsync()
-        Widgets.executor.execute { Widgets.updateThenRefresh(context, manager, ids, finish = { pending.finish() }) }
+        // 0.8.1: the weather download runs as a job (with network access, even when the phone is idle),
+        // not in this broadcast, which Android cuts off once it's reported done
+        Widgets.executor.execute { Widgets.updateThenRefresh(context, manager, ids, finish = { pending.finish() },
+            refresh = { c -> io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.enqueueIfDue(c); false }) }
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle?) {
@@ -106,6 +109,28 @@ object Widgets {
                 Log.w("RBSB-Weather", "Couldn't update widgets: ${e.javaClass.simpleName}")
             }
         }
+    }
+
+    /**
+     * 0.8.1: redraw every widget and the status-bar temperature now, and wait (up to [timeoutMs]) until
+     * it's done. For background work: Android may freeze the app's process as soon as the work
+     * ends, and a redraw still waiting on [updateAll]'s timer then only reached the home screen when
+     * the phone was next unlocked. Runs on the widget thread like every other redraw.
+     */
+    fun updateAllNow(context: Context, timeoutMs: Long = 30_000L): Boolean {
+        val app = context.applicationContext
+        // never wait on the main thread: the widget thread hands its text to the main thread (MainThreadText)
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) { updateAll(app); return false }
+        val f = executor.submit(Runnable {
+            try {
+                io.github.shanebl030glitch.rbsbweather.background.TempNotification.update(app)
+                val m = AppWidgetManager.getInstance(app)
+                if (m != null) renderIds(app, m, allIds(app, m), onlyIfChanged = true)
+            } catch (e: Throwable) {
+                Log.w("RBSB-Weather", "Couldn't update widgets: ${e.javaClass.simpleName}")
+            }
+        })
+        return try { f.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS); true } catch (e: Exception) { false }
     }
 
     /**

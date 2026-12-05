@@ -107,7 +107,11 @@ class WatchSyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result {
         val reason = try { Reason.valueOf(inputData.getString(REASON) ?: "") } catch (e: Exception) { Reason.PERIODIC }
         val have = inputData.getLong(HAVE, 0L).takeIf { it > 0 }
-        WatchLink.runNow(applicationContext, reason, have)
+        val o = WatchLink.runNow(applicationContext, reason, have)
+        // 0.8.1: a forecast fetched for the watch is the widget's place too: redraw the widget and the
+        // status-bar temperature now (before, they kept the old weather until the app was opened)
+        if (o.fetched) try { io.github.shanebl030glitch.rbsbweather.widget.Widgets.updateAllNow(applicationContext) } catch (e: Exception) { }
+        if (o.fetched) io.github.shanebl030glitch.rbsbweather.background.WeatherRefresh.schedule(applicationContext)
         return Result.success()          // never retried in a loop: the next trigger or period tries again
     }
 }

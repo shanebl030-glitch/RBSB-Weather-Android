@@ -86,9 +86,9 @@ jobs:
       # The latest test build of each push, on its own branch (replaced each time, no history),
       # so it can be downloaded without signing in. Not a release.
       - name: Publish the test build to the test-builds branch
-        # repro branches never replace the test build; nor does the 0.8.0 development branch, whose
+        # repro branches never replace the test build; nor do the 0.8.x development branches, whose
         # release-type APK would clash with the installed production 0.7.3 (the .dev build is used instead)
-        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/repro/') && github.ref_name != 'claude/watchlink-0.8.0' && github.ref_name != 'claude/android-0.8.0'
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/repro/') && github.ref_name != 'claude/watchlink-0.8.0' && github.ref_name != 'claude/android-0.8.0' && github.ref_name != 'claude/android-0.8.1'
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           mkdir -p /tmp/tb && cp out/* /tmp/tb/

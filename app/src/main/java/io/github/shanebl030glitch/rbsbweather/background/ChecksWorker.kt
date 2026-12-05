@@ -27,6 +27,11 @@ class ChecksWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             val s0 = g.settings()
             if (s0.updateCheck) checkForUpdate(applicationContext, g)              // once a day (0.6)
             if (s0.followLocation) followHere(applicationContext, g)                // 📍 My location (0.7)
+            // 0.8.1: the weather too, if it's due (a backstop for the refresh alarm), so the warnings
+            // below are checked against the new forecast
+            val refreshed = try { WeatherRefresh.refreshIfDue(applicationContext) } catch (e: Exception) { "problem: ${e.javaClass.simpleName}" }
+            if (refreshed == "fetched" || refreshed.startsWith("fetch failed")) WeatherRefresh.log(applicationContext, "15-minute check: $refreshed")
+            WeatherRefresh.schedule(applicationContext)
             val s = g.settings()
             if (s.places.isEmpty()) return@withContext Result.success()
             val forecasts = s.places.mapNotNull { p -> g.repo.cached(p)?.let { p.key to it } }.toMap()
@@ -34,7 +39,7 @@ class ChecksWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             if (s.alerts.official || s.alerts.own) notices += g.watch.checkAlerts(s, forecasts)
             if (s.quakes.notifyNear || s.quakes.notifyMajor) notices += g.watch.checkQuakes(s)
             Notifier.post(applicationContext, notices, s.alerts.redAlarm)
-            Widgets.updateAll(applicationContext)                     // the warning line on the widget
+            Widgets.updateAllNow(applicationContext)                  // the warning line on the widget (0.8.1: before the work ends)
             // 0.8.0: the watch shows the same warnings; sent only if they changed (no extra fetch)
             if (s.watchLink.enabled) io.github.shanebl030glitch.rbsbweather.watchlink.WatchLink.runNow(applicationContext,
                 io.github.shanebl030glitch.rbsbweather.watchlink.Reason.CHECKS)
@@ -86,7 +91,7 @@ class ChecksWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
             }
             g.store.save(g.settings().withHere(next).toJson().toString())
             try { fetch(next) } catch (e: Exception) { }     // saved to the cache for the widget
-            Widgets.updateAll(ctx)                                  // and the status-bar temperature
+            Widgets.updateAllNow(ctx)                               // and the status-bar temperature
             return next
         }
 
