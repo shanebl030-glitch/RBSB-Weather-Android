@@ -59,11 +59,12 @@ echo "widget on the home screen: $WIDGET"; shot home-before
 widget_updated() { dump; python3 - "$OUT/ui.xml" "$PKG" <<'PY'
 import sys, re
 x = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-for m in re.finditer(r'<node [^>]*text="([^"]*)"[^>]*resource-id="[^"]*w_updated"[^>]*package="' + re.escape(sys.argv[2]) + '"', x):
-    print(m.group(1)); break
+# every visible text in the widget (its nodes carry the app's package): place, ↻ time, temperature...
+texts = [m.group(1) for m in re.finditer(r'<node [^>]*text="([^"]+)"[^>]*package="' + re.escape(sys.argv[2]) + '"', x)]
+print(" | ".join(texts) if texts else "(no widget text found)")
 PY
 }
-echo "widget's update time before: $(widget_updated)"
+echo "widget shows before: $(widget_updated)"
 echo "--- alarm after setup"; timeout 20 adb shell dumpsys alarm | grep -B1 -A3 "$PKG" | grep -E "ELAPSED|RTC|tag=|origWhen|ALLOW_WHILE_IDLE|flags" | head -6
 rlog | tail -3
 
@@ -96,7 +97,7 @@ round() {   # $1 = label
   # unlock and read the widget straight away
   adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard; sleep 2
   adb shell input keyevent KEYCODE_HOME; sleep 2
-  echo "widget's update time straight after unlocking: $(widget_updated) (device time $(adb shell date +%H:%M | tr -d '\r'))"
+  echo "widget shows straight after unlocking: $(widget_updated) (device time $(adb shell date +%H:%M | tr -d '\r'))"
   shot "unlocked-$label"
   adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset
 }
