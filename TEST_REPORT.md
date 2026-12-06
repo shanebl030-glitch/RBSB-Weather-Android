@@ -2,6 +2,84 @@
 
 Created By Shane BlackbuRn
 
+## 0.8.3-dev: one shared background download, request counts, clean errors, keyless providers skipped (6 Dec 2026, not released)
+
+**App code tested:** 4af0734. The final commit, 7f91280, changes only the emulator test script.
+**Delivered APK:** built and tested by Watch link run 47592058761 on 7f91280:
+- `rbsb-weather-android_0.8.3-dev_debug.apk`, 32,150,181 bytes;
+- SHA-256 `81dc7319a945aa2a014759288ab598fbf08a8d0b0b539b7b0b35661e936974ee`.
+
+### 1. The APK
+
+| Check | Result |
+|---|---|
+| Size and SHA-256 equal CI's | Yes |
+| Package / name / version | `io.github.shanebl030glitch.rbsbweather.dev` / "RBSB-Weather dev" / 0.8.3-dev, versionCode 20 |
+| Signing certificate | `a9618b32…e87c`, the test key (same as 0.8.2-dev and Watch 0.1.4-dev) |
+| Zip integrity | OK (206 entries) |
+| Compared with 0.8.2-dev | **No permissions, services, receivers or activities added or removed** |
+
+### 2. What 0.8.3 fixes, and the evidence
+
+| Issue | Evidence it's fixed |
+|---|---|
+| **Duplicate downloads** (alarm and watch link in the same second; Shane's 0.8.2 log) | **Unit test**, real threads: one download whichever job starts first; the other reuses it. **Emulator:** at 00:03:22 Doze delivered the alarm and the 15-minute check in the same second; one request, and the alarm job then found the weather fresh ("not due (0 min old)") |
+| **Unlogged requests** (found by the new request count) | First 0.8.3 build: the app counted more requests than the log reported (18 vs 4, 11 vs 5 offline; 4 vs 3). Cause: the in-app "keep fresh" loop kept running after the app left the screen. After the fix: **counted = logged** in every comparable round (4 = 4, 3 = 3) |
+| Instant re-try after a failure (two failures in the same second) | Unit test; after the fix the offline rounds show one failed attempt, then the next try at the next alarm |
+| **Error messages cut at 120 characters** | Unit tests: whole message up to 600 characters; web addresses, key=value parameters, saved keys and coordinates removed. Emulator log: `FAILED (2 requests sent): Couldn't get the weather. Open-Meteo: No internet connection (couldn't find the weather service) · MET Norway: …` |
+| **Keyless provider attempted** (Tomorrow.io as primary) | Unit tests: skipped (the primary too), preferences and order kept, used once a key is saved, Open-Meteo if nothing else; Weather Providers says "no key yet: skipped until one is saved" |
+
+### 3. Automated suites
+
+| Suite | Run | Result |
+|---|---|---|
+| Build and test | 47583405160 | **PASS: 300 of 300** (293 in 0.8.2 + 7 new), lint, builds |
+| Watch link (push and dispatch) | 47583405192, 47592058761 | **PASS** (sync module identical; `.dev` beside a 0.7.3 stand-in; the Wear OS receiver accepts the phone's data) |
+| Widget check | 47583405230 | **PASS**: Android 12; Android 14 on re-run (the first attempt failed on Maven Central HTTP 429 before building) |
+| Emulator walk-through | 47583405199 | **PASS** |
+| Stability audit | 47583405161 | **PASS:** lint, Android 10, Android 12, Nexus 5 (every check, memory included). **Tablet: not passed**: "1 location request left open". The audit sampled at 00:24:11 during a bounded 30-second My-location lookup (opened 00:24:04, closed 00:24:24); every request the app opened was closed. That's the audit's timing, not a leak; an audit fix (re-check after 30 s) is proposed. **Android 14: inconclusive** (the emulator stopped answering adb). On the first 0.8.3 commit, Android 14 and the tablet **passed** every check. **Android 15: **inconclusive**: the emulator's own launcher stopped responding 396 times (environment, as in 0.8.2's Android 14 job); random use (5 × 2,500 events) passed with no app crash or ANR; cut off at 170 minutes. Not counted as passed** |
+| Locked-phone refresh | 47583405125 | See §4 |
+
+**Memory held after a trim** (MB, rounds 6 / 12 / 18), all "levels off":
+
+| Android 10 | Android 12 | Nexus 5 |
+|---|---|---|
+| 145 / 148 / 145 | 133 / 135 / 138 | 156 / 159 / 160 |
+
+### 4. Locked phone, 15 minutes, forced deep Doze (emulators, no Wear OS)
+
+**Battery Unrestricted (48 min):**
+
+| Android | Gaps | Requests |
+|---|---|---|
+| 13 | **15:00, 15:03, 15:00** | 1 per refresh |
+| 14 | **15:01, 15:07, 15:01** | 1 per refresh; the 00:03 refresh came from the 15-minute check in the same second as the alarm, which then didn't download |
+
+The CI summary first said FAIL. That was two test-script artefacts, fixed in 7f91280:
+- the parser dropped a refresh whose log lines interleaved with another job's;
+- the request counter keeps per-day totals, and the round crossed midnight UTC.
+
+The raw logs re-analysed with the fixed parser: **PASS on both**. After midnight the counter and the log agree: 3 and 3.
+
+**Battery optimised (33 min, measured only):** gaps of about 28 minutes, and Android blocked the network after about 20 minutes of deep Doze (one failed attempt, retried at the next alarm). **Counted = logged: 4 = 4 and 3 = 3.**
+
+Every refresh handed the weather to the watch step **inside its own job**, with the phone idle. These emulators have no Wear OS ("Wear OS isn't available"). Delivery to the watch is confirmed on Shane's devices.
+
+### 5. Unchanged on purpose
+
+Opening the app still refreshes the place on screen, as approved ("a saved copy is always refreshed when possible"): one deliberate download when you open the app. The in-app loop now runs only while the app is visible.
+
+### 6. Not tested (Shane's devices)
+
+- The watch receiving and showing the weather.
+- Samsung's battery management.
+- Real interruptions and restarts.
+- Battery use.
+
+The device test guide covers these.
+
+**Status:** development build. Not approved, merged or released.
+
 ## 0.8.2-dev: the watch about every 15 minutes while the phone is locked (5–6 Dec 2026, not released)
 
 **Code tested:** app code at **46009b6**. The commit before it, 54fc83d, has the same app code; 46009b6 adds a fix to one unit test.
@@ -89,6 +167,10 @@ The physical-device test guide covers these.
 ### 6. Status
 
 **Development build for Shane's device test. Not approved, not merged, not released.**
+
+### 0.8.2-dev on Shane's devices (6 Dec 2026)
+
+**PASS** (functional; release approval separate): A22 + Watch6 Classic, battery Unrestricted, exact alarms; locked 07:27–10:30; successful saves 07:42:18 … 10:01:20, intervals 13:13 to 18:05, average 15:27; automatic recovery after a failure at 08:59:59; the watch showed "Updated just now" and a live Orange Strong Wind Warning. Observations fixed in 0.8.3: duplicate downloads, cut error messages, the keyless primary attempted.
 
 ## 0.8.1-dev: updates while the phone is locked (5 Dec 2026, not released)
 
